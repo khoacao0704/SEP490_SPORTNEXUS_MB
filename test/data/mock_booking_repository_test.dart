@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:test1/core/constants/booking_rules.dart';
 import 'package:test1/core/strings/booking_strings.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_booking_repository.dart';
@@ -79,7 +78,7 @@ void main() {
     final list = await repo.getMyBookings();
     expect(list.map((b) => b.id), ['DEMO2', 'DEMO1', 'DEMO3']);
     expect(list.first.cancelRefundPercent(clock), 0); // còn ~12 giờ
-    expect(list[1].cancelRefundPercent(clock), 80); // còn 4 ngày
+    expect(list[1].cancelRefundPercent(clock), 100); // còn 4 ngày: từ 48 giờ hoàn 100% (Web)
     expect(list.last.status(clock), BookingStatus.completed);
   });
 
@@ -121,17 +120,17 @@ void main() {
     expect(() => repo.cancelBooking(booking.id), error(BookingStrings.cannotCancel));
   });
 
-  test('hủy còn 3–7 ngày hoàn 80%, còn 48 giờ – 3 ngày hoàn 50%', () async {
+  test('hủy còn từ 48 giờ hoàn 100% (theo Web)', () async {
     final four = await book(BookingPaymentType.full, daysAhead: 4);
     final two = await book(BookingPaymentType.full, daysAhead: 3); // ca sớm nhất ngày +3: còn ~68 giờ
-    expect(four.cancelRefundPercent(clock), 80);
-    expect(two.cancelRefundPercent(clock), 50);
+    expect(four.cancelRefundPercent(clock), 100);
+    expect(two.cancelRefundPercent(clock), 100);
     final before = await wallet.getBalance();
 
     final a = await repo.cancelBooking(four.id);
     final b = await repo.cancelBooking(two.id);
-    expect(a.refunded, BookingCancelPolicy.refund(four.totalPrice, 80));
-    expect(b.refunded, BookingCancelPolicy.refund(two.totalPrice, 50));
+    expect(a.refunded, four.totalPrice);
+    expect(b.refunded, two.totalPrice);
     expect(await wallet.getBalance(), before + a.refunded + b.refunded);
   });
 
@@ -262,8 +261,8 @@ void main() {
       await repo.cancelBooking(bookings[2].id);
       final mine = (await repo.getMyBookings()).where((b) => b.recurringGroupId == bookings.first.recurringGroupId);
       expect(mine.every((b) => b.cancelledAt != null), isTrue);
-      // Buổi đầu còn ~5 ngày → hoàn 80% cho từng buổi (mỗi buổi làm tròn riêng).
-      final refund = bookings.fold(0, (sum, b) => sum + BookingCancelPolicy.refund(b.amountPaid, 80));
+      // Buổi đầu còn ~5 ngày (từ 48 giờ) → hoàn 100% từng buổi.
+      final refund = bookings.fold(0, (sum, b) => sum + b.amountPaid);
       expect(await wallet.getBalance(), before + refund);
     });
 

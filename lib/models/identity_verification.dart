@@ -55,6 +55,9 @@ class IdentitySubmission {
   final String idBackImageUrl;
   final String selfieImageUrl;
 
+  /// Chủ sân: ảnh giấy phép kinh doanh (không bắt buộc).
+  final String? businessLicenseUrl;
+
   const IdentitySubmission({
     required this.fullName,
     required this.idNumber,
@@ -63,5 +66,6 @@ class IdentitySubmission {
     required this.idFrontImageUrl,
     required this.idBackImageUrl,
     required this.selfieImageUrl,
+    this.businessLicenseUrl,
   });
 }

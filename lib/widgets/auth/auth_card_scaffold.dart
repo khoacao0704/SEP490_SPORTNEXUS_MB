@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../common/app_logo.dart';
 
 /// Khung chung cho các màn hình xác thực: ảnh nền sân, thẻ trắng ở giữa, logo, tiêu đề.
 class AuthCardScaffold extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget child;
-  final IconData icon;
+  /// Không truyền thì hiện logo SportNexus (màn đăng nhập); truyền thì hiện icon đó (đăng ký, OTP, quên MK...).
+  final IconData? icon;
   final bool showBackButton;
 
   const AuthCardScaffold({
@@ -15,7 +17,7 @@ class AuthCardScaffold extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
-    this.icon = Icons.flash_on,
+    this.icon,
     this.showBackButton = false,
   });
 
@@ -71,15 +73,18 @@ class AuthCardScaffold extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: AppColors.authPrimary,
-                          borderRadius: BorderRadius.circular(16),
+                      if (icon == null)
+                        const AppLogo(size: 110)
+                      else
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: AppColors.authPrimary,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Icon(icon, color: Colors.white, size: 32),
                         ),
-                        child: Icon(icon, color: Colors.white, size: 32),
-                      ),
                       const SizedBox(height: 16),
                       Text(
                         title,

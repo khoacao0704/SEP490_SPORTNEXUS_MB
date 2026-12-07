@@ -75,7 +75,7 @@ void main() {
     }
   });
 
-  test('3 người: B rời trước 48h được hoàn 100%; C bùng kèo trong 48h mất cọc cho A và bị −10 Fair Play', () async {
+  test('3 người: B rời lúc còn 3 ngày được hoàn 80% (20% về chủ kèo); C bùng kèo trong 48h mất cọc cho A và bị −10 Fair Play', () async {
     final facility = MockFacilityData.facilities.firstWhere((f) => f.id == 'f-hcm-thientrieu');
     final start = DateTime(2030, 3, 5, 19); // 4 ngày 11 giờ nữa: trong cửa sổ tạo kèo 48h – 5 ngày
     final slot = TimeSlot(
@@ -106,12 +106,14 @@ void main() {
     expect(await balanceOf(b), initial - deposit);
     expect(await balanceOf(c), initial - deposit);
 
-    // 3) Còn 3 ngày (trước mốc 48h): B rời → hoàn 100%, không trừ Fair Play, chỗ mở lại.
+    // 3) Còn 3 ngày: B rời → hoàn 80% (như Web), 20% còn lại về chủ kèo A; không trừ Fair Play, chỗ mở lại.
     clock = start.subtract(const Duration(days: 3));
     await loginAs(b);
     expect((await repo.getMatch(match.id)).isLateLeave(clock), isFalse);
-    expect(await repo.leaveMatch(match.id), deposit);
-    expect(await balanceOf(b), initial);
+    final bRefund = deposit * 80 ~/ 100;
+    expect(await repo.leaveMatch(match.id), bRefund);
+    expect(await balanceOf(b), initial - deposit + bRefund);
+    expect(await balanceOf(a), initial - deposit + (deposit - bRefund));
     expect(await fairPlayOf(b), FairPlayRules.initialScore);
     expect((await repo.getMatch(match.id)).slotsLeft, 2);
 
@@ -135,14 +137,14 @@ void main() {
     expect(cFairPlay.history.first.delta, -LfgRules.lateLeaveFairPlay);
 
     // A: nhận đúng cọc của C ("Nhận tiền đền bù"), Fair Play không đổi.
-    expect(await balanceOf(a), initial - deposit + deposit);
+    expect(await balanceOf(a), initial - deposit + (deposit - bRefund) + deposit);
     final aTx = (await wallets[a.id]!.getTransactions()).first;
     expect(aTx.type, TransactionType.lfgForfeitIn);
     expect(aTx.amount, deposit);
     expect(await fairPlayOf(a), FairPlayRules.initialScore);
 
-    // B: vẫn trong kèo, không bị ảnh hưởng.
-    expect(await balanceOf(b), initial - deposit);
+    // B: vẫn trong kèo, không bị ảnh hưởng (đã mất 20% lần rời trước, rồi trả cọc lần vào lại).
+    expect(await balanceOf(b), initial - deposit + bRefund - deposit);
     expect(await fairPlayOf(b), FairPlayRules.initialScore);
 
     // Kèo vẫn chốt, C không còn trong kèo, chỗ của C không mở lại.
@@ -153,10 +155,10 @@ void main() {
     expect(after.slotsLeft, 0);
     expect(after.isClaimable(clock), isFalse);
 
-    // 5) Chủ kèo không tự rời được sau mốc 48h (chỉ còn hủy kèo theo luật hủy đơn phương 20/11).
+    // 5) Chủ kèo không tự rời được sau mốc 48h (chỉ còn hủy kèo).
     await expectLater(
       repo.leaveMatch(match.id),
-      throwsA(isA<LfgException>().having((e) => e.message, 'message', LfgStrings.leaveTooLate)),
+      throwsA(isA<LfgException>().having((e) => e.message, 'message', LfgStrings.hostLateLeave)),
     );
   });
 

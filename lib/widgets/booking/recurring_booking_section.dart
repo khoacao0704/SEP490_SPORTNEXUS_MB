@@ -174,12 +174,12 @@ class RecurringBookingSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         _title(BookingStrings.recurringWeeksTitle),
-        // BE (27/11): tối thiểu 4 buổi, không có tối đa. Tuần chưa mở lịch hiện đỏ bên dưới và không cho đặt.
+        // Như Web (chốt 04/12/2026): chọn 2–8 tuần; từ 4 tuần mới là gói (giảm giá, không chia tiền).
         Row(
           children: [
             IconButton.outlined(
               tooltip: BookingStrings.recurringFewerWeeks,
-              onPressed: weeks > RecurringBookingRules.minSessions ? () => onWeeksChanged(weeks - 1) : null,
+              onPressed: weeks > RecurringBookingRules.minWeeks ? () => onWeeksChanged(weeks - 1) : null,
               icon: const Icon(Icons.remove),
             ),
             Flexible(
@@ -191,7 +191,7 @@ class RecurringBookingSection extends StatelessWidget {
             ),
             IconButton.outlined(
               tooltip: BookingStrings.recurringMoreWeeks,
-              onPressed: () => onWeeksChanged(weeks + 1),
+              onPressed: weeks < RecurringBookingRules.maxWeeks ? () => onWeeksChanged(weeks + 1) : null,
               icon: const Icon(Icons.add),
             ),
           ],
@@ -227,7 +227,10 @@ class RecurringBookingSection extends StatelessWidget {
             _note(BookingStrings.recurringIncomplete, Colors.red),
           ],
           const SizedBox(height: 6),
-          _note(BookingStrings.recurringCancelRule, AppColors.textSecondary),
+          if (weeks < RecurringBookingRules.minSessions)
+            _note(BookingStrings.recurringNotPackage, AppColors.textSecondary)
+          else
+            _note(BookingStrings.recurringCancelRule, AppColors.textSecondary),
         ],
       ],
     );

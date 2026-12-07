@@ -43,13 +43,33 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
   City _city = VietnamCities.hoChiMinh;
   String? _district;
   Sport? _sport;
-  FacilitySort _sort = FacilitySort.distance;
+  /// Như Web (chốt 04/12/2026): chỉ xếp theo khoảng cách, không có lựa chọn sắp xếp / lọc theo sao.
+  static const FacilitySort _sort = FacilitySort.distance;
   _ViewMode _viewMode = _ViewMode.list;
 
   /// Khoảng giá đang lọc ([_priceRanges]); `null` = mọi mức giá.
   (int?, int?)? _priceRange;
-  double? _minRating;
   Set<String> _amenityIds = {};
+
+  /// Lọc còn ca trống (như Web): ngày [_date] trong 7 ngày tới, khung giờ [_fromMinutes]–[_toMinutes] (05:00–23:00,
+  /// bước 15 phút). Không chọn giờ = không lọc.
+  DateTime _date = _today();
+  int? _fromMinutes;
+  int? _toMinutes;
+
+  /// Khung giờ lọc được (phút từ 0:00): 05:00–23:00; nút nhanh Sáng 05–11, Chiều 11–17, Tối 17–23 (như Web).
+  static const int _timeMin = 5 * 60;
+  static const int _timeMax = 23 * 60;
+  static const List<(String, int, int)> _timePresets = [
+    (FacilityStrings.morning, 5 * 60, 11 * 60),
+    (FacilityStrings.afternoon, 11 * 60, 17 * 60),
+    (FacilityStrings.evening, 17 * 60, 23 * 60),
+  ];
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
 
   /// Danh mục tiện ích cho bảng lọc, tải lần đầu mở bảng.
   Future<List<Amenity>>? _amenitiesFuture;
@@ -61,7 +81,6 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
     (200000, 300000),
     (300000, null),
   ];
-  static const List<double> _ratingOptions = [3, 4, 4.5];
 
   LocationResult? _location;
   bool _isLocating = true;
@@ -100,8 +119,11 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
   bool get _hasAreaFilter => AppRepositories.facility.supportsAreaFilter;
 
   Future<void> _init() async {
+    // Rời màn khi đang lấy vị trí: dừng, không cập nhật màn đã đóng.
     await _locate(pickNearestCity: true);
+    if (!mounted) return;
     if (_hasAreaFilter) await _loadDistricts();
+    if (!mounted) return;
     await _search();
   }
 
@@ -143,8 +165,10 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
         userLocation: _location?.point,
         minPrice: _priceRange?.$1,
         maxPrice: _priceRange?.$2,
-        minRating: _minRating,
         amenityIds: _amenityIds,
+        date: _date,
+        fromMinutes: _fromMinutes,
+        toMinutes: _toMinutes,
       );
 
   Future<void> _search() async {
@@ -214,7 +238,7 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
       return;
     }
     await _locate();
-    await _search();
+    if (mounted) await _search();
   }
 
   void _openDetail(FacilitySearchResult result) {
@@ -269,10 +293,10 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
 
   Widget _buildSearchHeader() {
     final hasActiveFilter = _district != null ||
-        _sort != FacilitySort.distance ||
         _priceRange != null ||
-        _minRating != null ||
-        _amenityIds.isNotEmpty;
+        _amenityIds.isNotEmpty ||
+        _fromMinutes != null ||
+        _toMinutes != null;
 
     return Container(
       color: AppColors.white,
@@ -633,16 +657,13 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
       };
 
   /// 4.5 → "4,5", 4 → "4".
-  static String _stars(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : value.toString().replaceAll('.', ',');
-
   void _showFilterSheet() {
-    var sort = _sort;
     String? district = _district;
     var priceRange = _priceRange;
-    var minRating = _minRating;
     final amenityIds = {..._amenityIds};
-    final hasLocation = _location?.point != null;
+    var date = _date;
+    var fromMinutes = _fromMinutes;
+    var toMinutes = _toMinutes;
     final amenitiesFuture = _amenitiesFuture ??= AppRepositories.facility.getAmenities();
     // Lỗi tải danh mục tiện ích: lần mở sau thử lại.
     amenitiesFuture.catchError((_) {
@@ -677,6 +698,78 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                 child: Text(text, style: const TextStyle(fontWeight: FontWeight.bold)),
               );
 
+          // Như Web: ngày (7 ngày tới) + khung giờ 05:00–23:00 bước 15 phút, có nút nhanh Sáng / Chiều / Tối.
+          List<Widget> timeSection() {
+            final today = _today();
+            String hhmm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+            final options = [for (var m = _timeMin; m <= _timeMax; m += 15) m];
+            Widget picker(String hint, int? value, List<int> items, ValueChanged<int?> onChanged) => Expanded(
+                  child: DropdownButtonFormField<int?>(
+                    key: ValueKey('$hint|$value'),
+                    initialValue: value,
+                    isExpanded: true,
+                    menuMaxHeight: 320,
+                    decoration: InputDecoration(
+                      labelText: hint,
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text(FacilityStrings.anyTime)),
+                      for (final m in items) DropdownMenuItem<int?>(value: m, child: Text(hhmm(m))),
+                    ],
+                    onChanged: onChanged,
+                  ),
+                );
+            return [
+              heading(FacilityStrings.dateTitle),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    () {
+                      final d = DateTime(today.year, today.month, today.day + i);
+                      return optionChip(FacilityStrings.dayLabel(d, i), date == d, () => setSheetState(() => date = d));
+                    }(),
+                ],
+              ),
+              heading(FacilityStrings.timeRangeTitle),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  optionChip(FacilityStrings.anyTime, fromMinutes == null && toMinutes == null, () => setSheetState(() {
+                        fromMinutes = null;
+                        toMinutes = null;
+                      })),
+                  for (final (label, from, to) in _timePresets)
+                    optionChip(label, fromMinutes == from && toMinutes == to, () => setSheetState(() {
+                          fromMinutes = from;
+                          toMinutes = to;
+                        })),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  picker(FacilityStrings.timeFrom, fromMinutes, options.where((m) => m < _timeMax).toList(),
+                      (v) => setSheetState(() {
+                            fromMinutes = v;
+                            if (v != null && toMinutes != null && toMinutes! <= v) toMinutes = null;
+                          })),
+                  const SizedBox(width: 10),
+                  picker(
+                    FacilityStrings.timeTo,
+                    toMinutes,
+                    options.where((m) => m > (fromMinutes ?? _timeMin)).toList(),
+                    (v) => setSheetState(() => toMinutes = v),
+                  ),
+                ],
+              ),
+            ];
+          }
+
           return SafeArea(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
@@ -688,18 +781,22 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       children: [
-                        const Text(
-                          FacilityStrings.filterTitle,
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain),
+                        const Expanded(
+                          child: Text(
+                            FacilityStrings.filterTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain),
+                          ),
                         ),
-                        const Spacer(),
                         TextButton(
                           onPressed: () => setSheetState(() {
-                            sort = FacilitySort.distance;
                             district = null;
                             priceRange = null;
-                            minRating = null;
                             amenityIds.clear();
+                            date = _today();
+                            fromMinutes = null;
+                            toMinutes = null;
                           }),
                           child: const Text(FacilityStrings.resetFilter),
                         ),
@@ -712,28 +809,7 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SizedBox(height: 8),
-                          const Text(FacilityStrings.sortBy, style: TextStyle(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              optionChip(
-                                FacilityStrings.sortDistance,
-                                sort == FacilitySort.distance,
-                                hasLocation ? () => setSheetState(() => sort = FacilitySort.distance) : null,
-                              ),
-                              optionChip(FacilityStrings.sortPrice, sort == FacilitySort.priceLowToHigh,
-                                  () => setSheetState(() => sort = FacilitySort.priceLowToHigh)),
-                              optionChip(FacilityStrings.sortPriceDesc, sort == FacilitySort.priceHighToLow,
-                                  () => setSheetState(() => sort = FacilitySort.priceHighToLow)),
-                              optionChip(FacilityStrings.sortRating, sort == FacilitySort.rating,
-                                  () => setSheetState(() => sort = FacilitySort.rating)),
-                              optionChip(FacilityStrings.sortNewest, sort == FacilitySort.newest,
-                                  () => setSheetState(() => sort = FacilitySort.newest)),
-                            ],
-                          ),
+                          ...timeSection(),
                           heading(FacilityStrings.priceRange),
                           Wrap(
                             spacing: 8,
@@ -743,17 +819,6 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                                   () => setSheetState(() => priceRange = null)),
                               ..._priceRanges.map((r) => optionChip(
                                   _priceRangeLabel(r), priceRange == r, () => setSheetState(() => priceRange = r))),
-                            ],
-                          ),
-                          heading(FacilityStrings.minRating),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              optionChip(FacilityStrings.any, minRating == null,
-                                  () => setSheetState(() => minRating = null)),
-                              ..._ratingOptions.map((r) => optionChip(FacilityStrings.ratingAtLeast(_stars(r)),
-                                  minRating == r, () => setSheetState(() => minRating = r))),
                             ],
                           ),
                           FutureBuilder<List<Amenity>>(
@@ -832,11 +897,12 @@ class _FacilitySearchScreenState extends State<FacilitySearchScreen> {
                         onPressed: () {
                           Navigator.pop(sheetContext);
                           setState(() {
-                            _sort = sort;
                             _district = district;
                             _priceRange = priceRange;
-                            _minRating = minRating;
                             _amenityIds = amenityIds;
+                            _date = date;
+                            _fromMinutes = fromMinutes;
+                            _toMinutes = toMinutes;
                           });
                           _search();
                         },

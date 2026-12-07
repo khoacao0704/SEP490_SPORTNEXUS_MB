@@ -168,6 +168,13 @@ class MockOwnerRepository implements OwnerRepository {
   }
 
   @override
+  Future<ScanPreview> previewQr({required String facilityId, required String qrCode}) async {
+    await _delay();
+    await _requireFacility(facilityId);
+    return ops.preview(facilityId, qrCode);
+  }
+
+  @override
   Future<List<CancelReason>> getCancelReasons() async {
     await _delay();
     return MockOwnerBookingData.cancelReasons;
@@ -658,6 +665,43 @@ class MockOwnerRepository implements OwnerRepository {
     );
   }
 
+  /// Bản giả lập: dựng từ các khoản doanh thu mẫu trong kỳ (phí nền tảng giả định 5% phần qua app).
+  @override
+  Future<OwnerEarnings> getEarnings({required DateTime from, required DateTime to}) async {
+    await _delay();
+    final ids = await _myFacilityIds();
+    final start = DateTime(from.year, from.month, from.day);
+    final end = DateTime(to.year, to.month, to.day + 1);
+    final items = _revenueItems()
+        .where((i) => ids.contains(i.facilityId) && !i.date.isBefore(start) && i.date.isBefore(end))
+        .toList();
+    int sum(Iterable<RevenueItem> list, int Function(RevenueItem) f) => list.fold(0, (s, i) => s + f(i));
+    final court = items.where((i) => i.kind == RevenueKind.courtFee);
+    final fee = sum(court, (i) => i.viaApp * 5 ~/ 100);
+    final booking = sum(court, (i) => i.viaApp) - fee;
+    final cancel = sum(items.where((i) => i.kind == RevenueKind.penalty), (i) => i.amount);
+    final tournament = sum(items.where((i) => i.kind == RevenueKind.tournamentFee), (i) => i.amount);
+    final byFacility = <String, FacilityEarning>{};
+    for (final i in items) {
+      final cur = byFacility[i.facilityId] ?? FacilityEarning(facilityId: i.facilityId, facilityName: i.facilityName);
+      byFacility[i.facilityId] = FacilityEarning(
+        facilityId: i.facilityId,
+        facilityName: i.facilityName,
+        bookingEarnings: cur.bookingEarnings + (i.kind == RevenueKind.courtFee ? i.viaApp - i.viaApp * 5 ~/ 100 : 0),
+        cancellationFeeEarnings: cur.cancellationFeeEarnings + (i.kind == RevenueKind.penalty ? i.amount : 0),
+      );
+    }
+    return OwnerEarnings(
+      netIncome: booking + cancel + tournament,
+      walkInCashRevenue: sum(court, (i) => i.atCourt),
+      platformFees: fee,
+      bookingEarnings: booking,
+      cancellationFeeEarnings: cancel,
+      tournamentFeeEarnings: tournament,
+      byFacility: byFacility.values.toList()..sort((a, b) => b.total.compareTo(a.total)),
+    );
+  }
+
   @override
   Future<List<ListingFeeBill>> getListingFees() async {
     await _delay();
@@ -853,8 +897,9 @@ class MockOwnerRepository implements OwnerRepository {
 
   void _validateProduct(ShopProductInput input) {
     if (input.name.trim().isEmpty) throw const OwnerException(OwnerShopStrings.errName);
-    if (input.price < 0) throw const OwnerException(OwnerShopStrings.errPrice);
-    if (input.stock < 0) throw const OwnerException(OwnerShopStrings.errStock);
+    if (input.name.trim().length > ShopProductInput.maxName) throw const OwnerException(OwnerShopStrings.errNameLength);
+    if (input.price <= 0 || input.price > ShopProductInput.maxPrice) throw const OwnerException(OwnerShopStrings.errPrice);
+    if (input.stock < 0 || input.stock > ShopProductInput.maxStock) throw const OwnerException(OwnerShopStrings.errStock);
   }
 
   ShopProduct _product(String id, String facilityId, ShopProductInput i) => ShopProduct(
@@ -881,6 +926,9 @@ class MockOwnerRepository implements OwnerRepository {
     await _delay();
     _validateProduct(input);
     final (list, i) = await _findProduct(productId);
+    if (input.expectedStock != null && input.expectedStock != list[i].stock) {
+      throw const OwnerException(OwnerShopStrings.stockChanged, conflict: true);
+    }
     list[i] = _product(productId, list[i].facilityId, input);
   }
 
@@ -914,7 +962,7 @@ class MockOwnerRepository implements OwnerRepository {
   }
 
   @override
-  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status) async {
+  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status, {String? reason}) async {
     await _delay();
     final ids = await _myFacilityIds();
     for (final e in _allShopOrders().entries) {
@@ -998,6 +1046,22 @@ class MockOwnerRepository implements OwnerRepository {
       reviewCount: reviews.length,
       averageRating: reviews.isEmpty ? 0 : reviews.fold<int>(0, (s, r) => s + r.rating) / reviews.length,
       openReports: openReports,
+      // Thực nhận = phần online trừ 5% phí nền tảng (giả lập); 1/5 còn chờ quyết toán.
+      walletRevenue: revenue * 4 ~/ 5 * 95 ~/ 100,
+      pendingSettlement: revenue * 4 ~/ 5 ~/ 5,
+      platformFee: revenue * 4 ~/ 5 * 5 ~/ 100,
+      shopRevenue: total * 15000,
+      shopOrders: total ~/ 3,
+      cancellationReasons: cancelled == 0
+          ? const []
+          : [
+              CancelReasonStat(reason: 'Bận việc đột xuất', cancelledBy: 'CUSTOMER', count: cancelled - cancelled ~/ 3,
+                  percent: (cancelled - cancelled ~/ 3) * 100 / cancelled, refundedAmount: (cancelled - cancelled ~/ 3) * 80000),
+              if (cancelled ~/ 3 > 0)
+                CancelReasonStat(reason: 'Sân bảo trì đột xuất', cancelledBy: 'OWNER', count: cancelled ~/ 3,
+                    percent: (cancelled ~/ 3) * 100 / cancelled, refundedAmount: (cancelled ~/ 3) * 100000,
+                    penaltyAmount: (cancelled ~/ 3) * 10000),
+            ],
       bookingsByHour: hours,
       revenueByDay: days,
       revenueByCourt: stats,
@@ -1056,16 +1120,6 @@ class MockOwnerRepository implements OwnerRepository {
     final review = await _findReview(reviewId);
     if (!review.hasReply) throw const OwnerException(OwnerReviewStrings.noReplyYet);
     _saveReview(review.copyWith(clearReply: true));
-  }
-
-  @override
-  Future<FacilityReview> reportReview(String reviewId, ReportReason reason, {String note = ''}) async {
-    await _delay();
-    final review = await _findReview(reviewId);
-    if (!review.canReport) throw const OwnerException(OwnerReviewStrings.alreadyReported);
-    return _saveReview(
-      review.copyWith(report: ReviewReport(reason: reason, note: note.trim(), createdAt: _now())),
-    );
   }
 
   List<FacilityReview> _allReviews() => _reviews ??= MockOwnerReviewData.seed(_now());

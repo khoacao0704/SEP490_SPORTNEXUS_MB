@@ -341,13 +341,14 @@ class ApiOwnerRepository implements OwnerRepository {
   static String daySlotsPath(String facilityId) => '/api/v1/facilities/$facilityId/slots';
   static String slotStatusPath(String slotId) => '/api/v1/slots/$slotId/status';
   static const String scanPath = '/api/v1/checkin/scan';
+  static const String previewPath = '/api/v1/checkin/preview';
   static const String cancelReasonsPath = '/api/v1/bookings/cancellation-reasons';
 
   Future<T> _run<T>(Future<T> Function() call) async {
     try {
       return await call();
     } on ApiException catch (e) {
-      throw OwnerException(e.message);
+      throw OwnerException(e.message, conflict: e.statusCode == 409);
     }
   }
 
@@ -418,6 +419,13 @@ class ApiOwnerRepository implements OwnerRepository {
         final data = await _api.post(scanPath, query: {'facilityId': facilityId, 'qrCode': qrCode.trim()});
         // Như Web: hiện message BE (mô tả Booking / LFG, số tiền chuyển...), không có thì câu mặc định.
         return ScanResult.fromJson(data, _api.lastMessage ?? OwnerStrings.scanSuccessDefault);
+      });
+
+  /// POST /checkin/preview { facilityId, qrCode } (như Web). Mã sai / hết hạn → 400 / 403 kèm câu của BE.
+  @override
+  Future<ScanPreview> previewQr({required String facilityId, required String qrCode}) => _run(() async {
+        final data = await _api.post(previewPath, body: {'facilityId': facilityId, 'qrCode': qrCode.trim()});
+        return ScanPreview.fromJson(data, _api.lastMessage);
       });
 
   @override
@@ -559,6 +567,12 @@ class ApiOwnerRepository implements OwnerRepository {
   @override
   Future<MonthlyRevenue> getMonthlyRevenue(DateTime month, {String? facilityId}) async => _todo();
 
+  static const String earningsPath = '/api/v1/wallet/owner/earnings';
+
+  @override
+  Future<OwnerEarnings> getEarnings({required DateTime from, required DateTime to}) => _run(() async =>
+      OwnerEarnings.fromJson(await _api.get(earningsPath, query: {'from': dayKey(from), 'to': dayKey(to)})));
+
   @override
   Future<List<ListingFeeBill>> getListingFees() async => _todo();
 
@@ -597,11 +611,6 @@ class ApiOwnerRepository implements OwnerRepository {
 
   @override
   Future<void> deleteReviewReply(String reviewId) => _run(() => _api.delete(reviewReplyPath(reviewId)));
-
-  /// BE chưa có API cho Chủ sân báo cáo đánh giá (ReportTargetType không có loại đánh giá).
-  @override
-  Future<FacilityReview> reportReview(String reviewId, ReportReason reason, {String note = ''}) async =>
-      throw const OwnerException(OwnerReviewStrings.reportUnavailable, unavailable: true);
 
   // ==================== Tổng quan (như Web: getOwnerDashboard) ====================
 
@@ -684,8 +693,13 @@ class ApiOwnerRepository implements OwnerRepository {
       ]);
 
   @override
-  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status) =>
-      _run(() => _api.patch(shopOrderStatusPath(orderId), body: {'status': status.apiValue}));
+  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status, {String? reason}) {
+    final r = reason?.trim();
+    return _run(() => _api.patch(shopOrderStatusPath(orderId), body: {
+          'status': status.apiValue,
+          if (r != null && r.isNotEmpty) 'reason': r,
+        }));
+  }
 
   // ==================== Khiếu nại (như Web: src/api/owner/reportApi.js) ====================
 

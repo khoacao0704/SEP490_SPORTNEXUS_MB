@@ -5,7 +5,7 @@ import '../../models/organized_tournament.dart';
 import '../../theme/app_colors.dart';
 import '../tournament/organized_tournaments_tab.dart';
 
-/// Giải đấu của Chủ sân (mở từ menu trái): "Tôi tổ chức" (tạo giải tại cơ sở đang quản lý, mọi giải chờ Admin duyệt)
+/// Giải đấu của Chủ sân (mở từ menu trái): "Tôi tổ chức" (xem lại giải đã tạo trên Web — mobile không tạo giải)
 /// và "Giải tại sân của tôi" (giải người khác tổ chức tại cơ sở: xem lịch và giữ / trả ca sân).
 class OwnerTournamentHubScreen extends StatelessWidget {
   /// Cơ sở đang quản lý (đã duyệt); null khi chưa có cơ sở nào được duyệt.
@@ -50,8 +50,8 @@ class OwnerTournamentHubScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            OrganizedTournamentsTab(ownerMode: true, ownerFacility: facility),
-            OrganizedTournamentsTab(ownerMode: true, ownerFacility: facility, facilityScope: true),
+            OrganizedTournamentsTab(ownerMode: true),
+            OrganizedTournamentsTab(ownerMode: true, facilityScope: true),
           ],
         ),
       ),

@@ -14,6 +14,7 @@ import 'api_facility_repository.dart';
 ///   cách nhau dấu phẩy.
 class ApiPlayerProfileRepository implements PlayerProfileRepository {
   static const String onboardingPath = '/api/auth/me/onboarding';
+  static const String mySportsPath = '/api/auth/me/sports';
 
   final ApiClient _api;
   final Future<String?> Function(Sport sport) _categoryIdOf;
@@ -62,6 +63,38 @@ class ApiPlayerProfileRepository implements PlayerProfileRepository {
       return saved.isCompleted ? saved : saved.copyWith(isCompleted: true);
     }
     return survey.copyWith(isCompleted: true);
+  }
+
+  @override
+  Future<List<SurveySport>> getMySports() async {
+    final data = await _call(() => _api.get(mySportsPath));
+    return _sportsFromApi(data is Map ? data['sports'] ?? data['items'] : data);
+  }
+
+  /// PUT { sports: [{ sportCategoryId, skillLevel }] } — BE ghi đè toàn bộ, tối đa 10 môn.
+  @override
+  Future<List<SurveySport>> saveMySports(List<SurveySport> sports) async {
+    final body = <Map<String, dynamic>>[];
+    for (final s in sports) {
+      final id = await _categoryIdOf(s.sport);
+      if (id == null) throw PlayerProfileException(SurveyStrings.sportUnavailable(s.sport.label));
+      body.add({'sportCategoryId': id, 'skillLevel': s.level.apiValue});
+    }
+    final data = await _call(() => _api.put(mySportsPath, body: {'sports': body}));
+    final raw = data is Map ? data['sports'] ?? data['items'] : data;
+    return raw is List ? _sportsFromApi(raw) : sports;
+  }
+
+  Future<List<SurveySport>> _sportsFromApi(Object? list) async {
+    final sports = <SurveySport>[];
+    for (final raw in _maps(list)) {
+      final id = raw['sportCategoryId']?.toString();
+      final name = (raw['sportCategoryName'] ?? raw['sportName'] ?? raw['name'])?.toString();
+      final sport = ApiFacilityRepository.sportFromName(name) ?? (id == null ? null : await _sportOf(id));
+      if (sport == null || sports.any((s) => s.sport == sport)) continue;
+      sports.add(SurveySport(sport: sport, level: SkillLevel.fromApi(raw['skillLevel']) ?? SkillLevel.beginner));
+    }
+    return sports;
   }
 
   Future<PlayerSurvey> _fromApi(Map<String, dynamic> m) async {

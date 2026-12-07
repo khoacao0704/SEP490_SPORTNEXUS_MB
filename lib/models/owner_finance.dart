@@ -104,6 +104,102 @@ class MonthlyRevenue {
   }
 }
 
+int _earnInt(Object? v) => v is num ? v.round() : int.tryParse('${v ?? ''}') ?? 0;
+
+/// Thu nhập một cơ sở trong kỳ (byFacility của /wallet/owner/earnings).
+class FacilityEarning {
+  final String facilityId;
+  final String facilityName;
+  final int bookingEarnings;
+  final int cancellationFeeEarnings;
+  final int pendingBookingAmount;
+
+  const FacilityEarning({
+    required this.facilityId,
+    required this.facilityName,
+    this.bookingEarnings = 0,
+    this.cancellationFeeEarnings = 0,
+    this.pendingBookingAmount = 0,
+  });
+
+  /// Như Web: tiền đặt sân + phí hủy đã nhận.
+  int get total => bookingEarnings + cancellationFeeEarnings;
+
+  factory FacilityEarning.fromJson(Map<String, dynamic> j) => FacilityEarning(
+        facilityId: '${j['facilityId'] ?? ''}',
+        facilityName: '${j['facilityName'] ?? ''}',
+        bookingEarnings: _earnInt(j['bookingEarnings']),
+        cancellationFeeEarnings: _earnInt(j['cancellationFeeEarnings']),
+        pendingBookingAmount: _earnInt(j['pendingBookingAmount']),
+      );
+}
+
+/// Thu nhập trong kỳ của Chủ sân (GET /wallet/owner/earnings?from&to, như Web Settlement).
+class OwnerEarnings {
+  /// Tiền đặt sân chờ chuyển vào ví (sau [settlementHoldHours] giờ kể từ hết ca = hạn khiếu nại).
+  final int pendingBookingAmount;
+  final int pendingBookings;
+  final int settlementHoldHours;
+
+  /// Thực nhận vào ví trong kỳ; tiền mặt tại quầy nằm ngoài ví.
+  final int netIncome;
+  final int walkInCashRevenue;
+  final int platformFees;
+  final int withdrawn;
+
+  /// Chi tiết cộng / trừ tạo nên [netIncome].
+  final int bookingEarnings;
+  final int cancellationFeeEarnings;
+  final int tournamentFeeEarnings;
+  final int prizesPaid;
+  final int promotionSpending;
+
+  /// Quỹ thưởng đang giữ cho giải chưa kết thúc.
+  final int prizeFundsHeld;
+  final List<FacilityEarning> byFacility;
+
+  const OwnerEarnings({
+    this.pendingBookingAmount = 0,
+    this.pendingBookings = 0,
+    this.settlementHoldHours = 24,
+    this.netIncome = 0,
+    this.walkInCashRevenue = 0,
+    this.platformFees = 0,
+    this.withdrawn = 0,
+    this.bookingEarnings = 0,
+    this.cancellationFeeEarnings = 0,
+    this.tournamentFeeEarnings = 0,
+    this.prizesPaid = 0,
+    this.promotionSpending = 0,
+    this.prizeFundsHeld = 0,
+    this.byFacility = const [],
+  });
+
+  factory OwnerEarnings.fromJson(Object? data) {
+    final j = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+    final list = j['byFacility'] is List ? j['byFacility'] as List : const [];
+    final hold = j['settlementHoldHours'];
+    return OwnerEarnings(
+      pendingBookingAmount: _earnInt(j['pendingBookingAmount']),
+      pendingBookings: _earnInt(j['pendingBookings']),
+      settlementHoldHours: hold == null ? 24 : _earnInt(hold),
+      netIncome: _earnInt(j['netIncome']),
+      walkInCashRevenue: _earnInt(j['walkInCashRevenue']),
+      platformFees: _earnInt(j['platformFees']),
+      withdrawn: _earnInt(j['withdrawn']),
+      bookingEarnings: _earnInt(j['bookingEarnings']),
+      cancellationFeeEarnings: _earnInt(j['cancellationFeeEarnings']),
+      tournamentFeeEarnings: _earnInt(j['tournamentFeeEarnings']),
+      prizesPaid: _earnInt(j['prizesPaid']).abs(),
+      promotionSpending: _earnInt(j['promotionSpending']).abs(),
+      prizeFundsHeld: _earnInt(j['prizeFundsHeld']),
+      byFacility: [
+        for (final e in list.whereType<Map>()) FacilityEarning.fromJson(Map<String, dynamic>.from(e)),
+      ]..sort((a, b) => b.total.compareTo(a.total)),
+    );
+  }
+}
+
 enum FeeStatus { due, overdue, paid }
 
 /// Hóa đơn phí duy trì của một tháng: chốt ngày 1 tháng sau, hạn ngày 7.

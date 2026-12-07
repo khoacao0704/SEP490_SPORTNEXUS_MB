@@ -35,30 +35,30 @@ void main() {
     await MockAuthRepository(latency: Duration.zero).login('player@sportnexus.vn', 'Player@123');
   });
 
-  testWidgets('chọn Team vs Team: thấy bước số người mỗi đội và dropdown chọn đội', (tester) async {
+  testWidgets('như Web: môn vợt không có Team vs Team; bóng đá bắt buộc đội, có số người mỗi đội + chọn đội', (tester) async {
     tester.view.physicalSize = const Size(1600, 3200);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: CreateLfgMatchScreen()));
     await tester.pumpAndSettle();
     expect(find.text(LfgStrings.pickTeamTitle), findsNothing);
+    expect(find.text('Team vs Team'), findsNothing);
 
-    await tester.tap(find.text('Team vs Team'));
+    await tester.tap(find.text('Bóng Đá'));
     await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.stepSideSize), findsOneWidget);
-    expect(find.text(LfgStrings.sideSizeLabel(2)), findsOneWidget);
+    expect(find.text('Team vs Team'), findsOneWidget);
+    // Số người mỗi đội theo loại sân (như Web dùng teamSize của sân) → không hỏi riêng.
     expect(find.text(LfgStrings.pickTeamHint), findsOneWidget);
   });
 
-  testWidgets('chọn Team vs Team: hiện số người mỗi đội + dropdown chọn đội; không tràn chữ', (tester) async {
+  testWidgets('kèo bóng đá: dropdown chọn đội; không tràn chữ', (tester) async {
     final problems = await collectLayoutProblems(
       tester,
       'Tạo kèo đội',
       () => const CreateLfgMatchScreen(),
       interact: (tester) async {
-        await tester.tap(find.text('Team vs Team'));
+        await tester.tap(find.text('Bóng Đá'));
         await settleFrames(tester, frames: 10);
-        expect(find.text(LfgStrings.stepSideSize), findsOneWidget);
         expect(find.text(LfgStrings.pickTeamTitle), findsWidgets);
       },
     );

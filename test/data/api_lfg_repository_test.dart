@@ -184,7 +184,7 @@ void main() {
       'courtSlotId': 's1',
       'numberOfSlots': 2,
       'slotsNeeded': 3,
-      'requireApproval': false,
+      'sideSize': 2,
       'skillLevelTag': 'ADVANCED',
     });
     expect(match.skillLevel, SkillLevel.advanced);
@@ -263,7 +263,7 @@ void main() {
     expect(m.isMember(_me), isFalse);
   });
 
-  test('bảng tin: gửi môn + vị trí, sớm nhất trước; lọc hình thức trên máy', () async {
+  test('bảng tin: gửi môn + vị trí, sớm nhất trước; lọc thể thức gửi SideSize + lọc lại trên máy', () async {
     server.ok('GET', ApiLfgRepository.feedPath, {
       'items': [_card(id: 'c1'), _card(id: 'c2', totalSlots: 1, remaining: 1)],
     });
@@ -277,6 +277,9 @@ void main() {
 
     final singles = await repo.getFeed(const LfgFeedQuery(city: '', format: LfgFormat.singles));
     expect(singles.map((i) => i.match.id), ['c2']);
+    // Như Web: lọc thể thức gửi số người mỗi phe.
+    expect(server.requests.last.queryParameters['SideSize'], 1);
+    expect(all.length, 2);
   });
 
   test('kèo của tôi: kèo mình tạo + kèo tham gia; bỏ kèo đã rời / bị từ chối', () async {
@@ -305,8 +308,10 @@ void main() {
     expect(claim.amount, 50000);
     expect(server.requests.where((r) => r.method == 'POST'), isEmpty);
 
-    await repo.confirmClaim(claim.claimId);
-    expect(server.requests.where((r) => r.method == 'POST').single.path, ApiLfgRepository.claimPath('c1'));
+    await repo.confirmClaim(claim.claimId, side: 'A');
+    final post = server.requests.where((r) => r.method == 'POST').single;
+    expect(post.path, ApiLfgRepository.claimPath('c1'));
+    expect(post.data, {'side': 'A'}); // chọn phe như Web; bỏ trống = hệ thống tự xếp
     await expectLater(repo.confirmClaim(claim.claimId), throwsA(isA<LfgException>()));
 
     server.ok('GET', ApiLfgRepository.cardPath('c1'), _card(remaining: 0));
@@ -386,7 +391,7 @@ void main() {
       hostTeamId: 't-a',
       sideSize: 5,
     );
-    expect(server.requests.last.data, {'courtSlotId': 's1', 'hostTeamId': 't-a', 'sideSize': 5, 'requireApproval': false});
+    expect(server.requests.last.data, {'courtSlotId': 's1', 'hostTeamId': 't-a', 'sideSize': 5});
   });
 
   test('vào kèo bị BE chặn (Fair Play / ví không đủ): hiện câu của BE', () async {
@@ -399,7 +404,7 @@ void main() {
     );
   });
 
-  test('tạo kèo: ghép lẻ không duyệt, cần thêm (số người − 1); chặn ngoài 48h–5 ngày; Fair Play / khảo sát do BE chặn', () async {
+  test('tạo kèo: không gửi công tắc duyệt (như Web), gửi số người mỗi phe, cần thêm (số người − 1); chặn ngoài 48h–5 ngày; Fair Play / khảo sát do BE chặn', () async {
     final start = DateTime.now().add(const Duration(days: 3));
     final slot = TimeSlot(
       id: 's1',
@@ -440,7 +445,7 @@ void main() {
     expect(server.requests.last.data, {
       'courtSlotId': 's1',
       'slotsNeeded': 3,
-      'requireApproval': false,
+      'sideSize': 2,
       'description': 'Trình độ khá',
     });
     expect(match.isHostedBy(_me), isTrue);
@@ -484,11 +489,14 @@ void main() {
     );
   });
 
-  test('rời kèo gửi kèm lý do; trước T−48h hoàn đủ phần đã trả, sau T−48h vẫn rời được nhưng không hoàn', () async {
+  test('rời kèo gửi kèm lý do; hoàn theo bậc như Web (7 ngày 100%, 3 ngày 80%, 48h 50%), dưới 48h không hoàn', () async {
     expect(repo.lateLeaveAllowed, isTrue);
     server.ok('GET', ApiLfgRepository.cardPath('c1'), _card(daysAhead: 4));
     server.ok('POST', ApiLfgRepository.leavePath('c1'), null);
-    expect(await repo.leaveMatch('c1', reason: ' Bận việc '), 50000);
+    server.ok('GET', ApiLfgRepository.cardPath('c1'), _card(daysAhead: 8));
+    expect(await repo.leaveMatch('c1', reason: 'x'), 50000);
+    server.ok('GET', ApiLfgRepository.cardPath('c1'), _card(daysAhead: 4));
+    expect(await repo.leaveMatch('c1', reason: ' Bận việc '), 40000);
     expect(server.requests.last.data, {'reason': 'Bận việc'});
 
     server.ok('GET', ApiLfgRepository.cardPath('c1'), _card(daysAhead: 1));
@@ -551,7 +559,7 @@ void main() {
     expect(m.canManage(DateTime.now()), isTrue);
   });
 
-  test('tạo kèo gửi requireApproval; duyệt / từ chối / loại / sửa kèo gọi đúng API', () async {
+  test('sửa kèo gửi requireApproval; duyệt / từ chối / loại / sửa kèo gọi đúng API', () async {
     server.ok('GET', ApiLfgRepository.cardPath('c1'), _card());
     server.ok('POST', ApiLfgRepository.approvePath('c1', 'u-p'), null);
     server.ok('POST', ApiLfgRepository.rejectPath('c1', 'u-x'), null);

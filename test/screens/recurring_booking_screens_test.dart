@@ -193,6 +193,12 @@ void main() {
 
     await tester.tap(find.textContaining('Thanh toán ngay'));
     await tester.pumpAndSettle();
+    // Đơn mẫu tính theo giờ chạy test có thể trùng ca đã chọn: hộp "Trùng khung giờ" thì đặt tiếp.
+    final goOn = find.text(BookingStrings.scheduleConflictContinue);
+    if (goOn.evaluate().isNotEmpty) {
+      await tester.tap(goOn);
+      await tester.pumpAndSettle();
+    }
     expect(find.text(BookingStrings.packagesBooked(8, 2, paid)), findsOneWidget);
 
     final mine = (await tester.runAsync(booking.getMyBookings))!.where((b) => b.isRecurring).toList();
@@ -408,8 +414,8 @@ void main() {
     expect(tester.widget<ElevatedButton>(bookButton).onPressed, isNull);
   });
 
-  testWidgets('Số tuần đặt cố định: tối thiểu 4, không có tối đa như BE (tăng quá 8 được)', (tester) async {
-    var weeks = 4;
+  testWidgets('Số tuần đặt lặp lại: 2–8 tuần như Web; dưới 4 tuần báo không phải gói', (tester) async {
+    var weeks = 2;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
@@ -436,17 +442,18 @@ void main() {
     final fewer = find.byTooltip(BookingStrings.recurringFewerWeeks);
     final more = find.byTooltip(BookingStrings.recurringMoreWeeks);
     expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.remove), matching: find.byType(IconButton))).onPressed, isNull);
-    for (var i = 0; i < 6; i++) {
-      await tester.tap(more);
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(more, warnIfMissed: false);
       await tester.pump();
     }
-    expect(find.text(BookingStrings.recurringWeeks(10)), findsOneWidget);
+    expect(find.text(BookingStrings.recurringWeeks(8)), findsOneWidget);
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.add), matching: find.byType(IconButton))).onPressed, isNull);
     await tester.tap(fewer);
     await tester.pump();
-    expect(find.text(BookingStrings.recurringWeeks(9)), findsOneWidget);
+    expect(find.text(BookingStrings.recurringWeeks(7)), findsOneWidget);
   });
 
-  testWidgets('Lịch đặt: các buổi gom thành một gói; hủy là hủy cả gói, hoàn theo bậc tới buổi đầu', (tester) async {
+  testWidgets('Lịch đặt: các buổi gom thành một gói; hủy là hủy cả gói, hoàn 100% khi còn từ 48 giờ', (tester) async {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day + 5);
     final weekly = (await tester.runAsync(() => weeklyFree(start, 'Sân 1')))!;
@@ -472,9 +479,9 @@ void main() {
     await tester.ensureVisible(find.text(BookingStrings.cancelPackage));
     await tester.tap(find.text(BookingStrings.cancelPackage));
     await tester.pumpAndSettle();
-    // Buổi đầu còn ~5 ngày → hoàn 80% từng buổi.
+    // Buổi đầu còn ~5 ngày (từ 48 giờ) → hoàn 100% từng buổi.
     final percent = BookingCancelPolicy.refundPercent(created.first.start.difference(DateTime.now()));
-    expect(percent, 80);
+    expect(percent, 100);
     final refund = created.fold(0, (sum, b) => sum + BookingCancelPolicy.refund(b.amountPaid, percent));
     expect(
       find.text(BookingStrings.confirmCancelPackage(4, percent, refund, paid - refund) +

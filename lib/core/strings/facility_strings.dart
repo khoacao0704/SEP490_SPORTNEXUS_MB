@@ -31,6 +31,24 @@ class FacilityStrings {
   static const String district = 'Quận / Huyện';
   static const String applyFilter = 'ÁP DỤNG';
   static const String resetFilter = 'Đặt lại';
+
+  // Lọc ngày + khung giờ còn ca trống (như Web).
+  static const String dateTitle = 'Ngày chơi';
+  static const String timeRangeTitle = 'Khung giờ còn trống';
+  static const String anyTime = 'Mọi giờ';
+  static const String morning = 'Sáng 05–11';
+  static const String afternoon = 'Chiều 11–17';
+  static const String evening = 'Tối 17–23';
+  static const String timeFrom = 'Từ';
+  static const String timeTo = 'Đến';
+  static String dayLabel(DateTime d, int offset) => switch (offset) {
+        0 => 'Hôm nay',
+        1 => 'Ngày mai',
+        _ => '${d.weekday == DateTime.sunday ? 'CN' : 'T${d.weekday + 1}'} ${d.day}/${d.month}',
+      };
+  static String freeSlots(int n) => '$n ca trống';
+  static String tournamentsHere(int n) => 'Giải đấu tại sân này ($n)';
+  static const String viewTournament = 'Xem';
   static const String chooseCity = 'Chọn Tỉnh / Thành phố';
   static String resultCount(int n) => '$n cơ sở phù hợp';
   static const String noResults = 'Không tìm thấy sân phù hợp';
@@ -52,6 +70,7 @@ class FacilityStrings {
   static const String chooseSport = 'Chọn môn';
   static const String chooseCourtType = 'Loại sân';
   static const String holdExpired = 'Đã hết thời gian giữ chỗ. Vui lòng chọn lại khung giờ.';
+  static const String slotHeldByOther = 'Ca đã có người giữ hoặc đặt. Vui lòng chọn ca khác.';
   static String courtCount(int n) => '$n sân';
   static const String chooseDate = 'Chọn ngày';
   static const String chooseSlot = 'Chọn khung giờ';

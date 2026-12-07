@@ -4,11 +4,12 @@ import '../../widgets/owner/owner_shell.dart';
 import '../../core/strings/owner_facility_strings.dart';
 import '../../core/strings/owner_strings.dart';
 import '../../data/app_repositories.dart';
+import '../../models/identity_verification.dart';
 import '../../models/owner_facility.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/owner/photo_picker.dart';
+import '../profile/identity_verification_screen.dart';
 import 'facility_form_screen.dart';
-import 'listing_fee_screen.dart';
 import 'owner_facility_detail_screen.dart';
 
 /// Tab "Cơ sở": tất cả cơ sở của Chủ sân kèm trạng thái duyệt, nút đăng cơ sở mới.
@@ -16,7 +17,10 @@ class OwnerFacilitiesScreen extends StatefulWidget {
   /// Gọi khi có thay đổi để khung chính tải lại danh sách cơ sở đã duyệt.
   final VoidCallback onChanged;
 
-  const OwnerFacilitiesScreen({super.key, required this.onChanged});
+  /// Tài khoản bị Admin khóa: không tạo được cơ sở mới (như Web).
+  final bool locked;
+
+  const OwnerFacilitiesScreen({super.key, required this.onChanged, this.locked = false});
 
   @override
   State<OwnerFacilitiesScreen> createState() => _OwnerFacilitiesScreenState();
@@ -56,7 +60,45 @@ class _OwnerFacilitiesScreenState extends State<OwnerFacilitiesScreen> {
     }
   }
 
+  /// Như Web: tạo cơ sở cần hồ sơ xác minh chủ sân đã duyệt. Không đọc được trạng thái thì để BE chặn.
+  Future<bool> _canCreate() async {
+    if (widget.locked) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(OwnerStrings.lockedCannotCreate)));
+      return false;
+    }
+    IdentityVerification? v;
+    try {
+      v = await AppRepositories.identity.getMyVerification();
+    } catch (_) {
+      return true;
+    }
+    if (v?.status == IdentityStatus.approved || !mounted) return mounted;
+    final pending = v?.status == IdentityStatus.pending;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        icon: const Icon(Icons.verified_user_outlined, color: AppColors.primaryGreen, size: 36),
+        title: const Text(OwnerStrings.needVerifyTitle, textAlign: TextAlign.center),
+        content: Text(pending ? OwnerStrings.needVerifyPending : OwnerStrings.needVerifyMessage),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text(OwnerFacilityStrings.cancel)),
+          if (!pending)
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen, foregroundColor: Colors.white),
+              child: const Text(OwnerStrings.goVerify),
+            ),
+        ],
+      ),
+    );
+    if (go == true && mounted) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const IdentityVerificationScreen(forOwner: true)));
+    }
+    return false;
+  }
+
   Future<void> _create() async {
+    if (!await _canCreate() || !mounted) return;
     final created = await Navigator.push<OwnerFacility>(
       context,
       MaterialPageRoute(builder: (_) => const FacilityFormScreen()),
@@ -112,7 +154,6 @@ class _OwnerFacilitiesScreenState extends State<OwnerFacilitiesScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 children: [
-                  const ListingFeeBanner(),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 80),
@@ -171,8 +212,6 @@ class _FacilityTile extends StatelessWidget {
         ApprovalStatus.rejected => (label: OwnerFacilityStrings.statusRejected, fg: bad.fg, bg: bad.bg),
       },
       if (f.hasPendingChange) (label: OwnerFacilityStrings.statusChangePending, fg: pending.fg, bg: pending.bg),
-      if (f.isApproved && f.closures.any((c) => c.isWholeFacility && c.isActiveOn(now)))
-        (label: OwnerFacilityStrings.statusClosedToday, fg: bad.fg, bg: bad.bg),
       if (f.isApproved && f.courts.any((c) => c.needsPricing))
         (label: OwnerFacilityStrings.needsPricing, fg: pending.fg, bg: pending.bg),
     ];

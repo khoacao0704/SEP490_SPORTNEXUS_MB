@@ -40,6 +40,11 @@ class MockReportRepository implements ReportRepository {
       ReportReason(code: 'RULE_VIOLATION', title: 'Đối thủ vi phạm luật thi đấu'),
       ReportReason(code: 'OTHER', title: 'Lý do khác'),
     ],
+    ReportTarget.facilityReview: [
+      ReportReason(code: 'FAKE_REVIEW', title: 'Đánh giá sai sự thật / khách chưa từng đến sân'),
+      ReportReason(code: 'OFFENSIVE_REVIEW', title: 'Ngôn từ xúc phạm'),
+      ReportReason(code: 'OTHER', title: 'Lý do khác'),
+    ],
     ReportTarget.user: [
       ReportReason(code: 'NO_SHOW', title: 'Bùng kèo / không đến'),
       ReportReason(code: 'UNSPORTSMANLIKE', title: 'Hành vi phi thể thao'),

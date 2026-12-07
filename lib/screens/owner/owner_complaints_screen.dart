@@ -272,6 +272,9 @@ class _ComplaintCard extends StatelessWidget {
             children: [
               Text(c.reporterName, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textMain)),
               OwnerBadge(c.status.label, tone: _tone(c.status)),
+              if (c.deadlineAt(DateTime.now()) case final d?)
+                OwnerBadge(d.$1 ? OwnerComplaintStrings.overdue : OwnerComplaintStrings.hoursLeft(d.$2),
+                    tone: d.$1 ? BadgeTone.red : BadgeTone.amber),
             ],
           ),
           Text(_dt(c.createdAt), style: muted),
@@ -431,12 +434,20 @@ class _OwnerComplaintDetailScreenState extends State<OwnerComplaintDetailScreen>
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           OwnerBadge(c.status.label, tone: _tone(c.status)),
+          if (c.deadlineAt(DateTime.now()) case final d?)
+            OwnerBadge(d.$1 ? OwnerComplaintStrings.overdue : OwnerComplaintStrings.hoursLeft(d.$2),
+                tone: d.$1 ? BadgeTone.red : BadgeTone.amber),
           if (c.bookingStatus != null) ...[
             const Text(OwnerComplaintStrings.bookingStatus, style: muted),
             BookingStatusBadge(c.bookingStatus!),
           ],
         ],
       ),
+      if (c.status == ComplaintStatus.pending && c.ownerResponseDeadline != null) ...[
+        const SizedBox(height: 8),
+        Text(OwnerComplaintStrings.deadlineNote(_dt(c.ownerResponseDeadline)),
+            style: const TextStyle(fontSize: 12, color: Color(0xFFB45309), fontWeight: FontWeight.w600)),
+      ],
       const SizedBox(height: 12),
       StatGrid(
         spacing: 10,

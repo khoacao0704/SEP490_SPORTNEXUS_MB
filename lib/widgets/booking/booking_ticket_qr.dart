@@ -8,6 +8,31 @@ import '../../data/app_repositories.dart';
 import '../../models/booking.dart';
 import '../../theme/app_colors.dart';
 
+/// Hộp vé QR check-in của [b] (dùng ở Lịch đặt và Trang chủ).
+Future<void> showBookingTicket(BuildContext context, Booking b) => showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(BookingStrings.ticketTitle, textAlign: TextAlign.center),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BookingTicketQr(booking: b),
+            const SizedBox(height: 8),
+            Text('${b.facilityName}\n${b.sportCourtLabel}\n${b.schedule}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 8),
+            const Text(
+              BookingStrings.ticketNote,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text(BookingStrings.close)),
+        ],
+      ),
+    );
+
 /// Mã QR vé của [booking]: tải từ repository, mã đổi theo chu kỳ thì tự tải lại khi đang mở.
 class BookingTicketQr extends StatefulWidget {
   final Booking booking;

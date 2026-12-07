@@ -5,6 +5,7 @@ import '../../core/strings/facility_strings.dart';
 import '../../core/strings/lfg_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
+import '../../data/preferred_city.dart';
 import '../../data/repositories/facility_repository.dart';
 import '../../models/court_type.dart';
 import '../../models/facility.dart';
@@ -19,7 +20,6 @@ import '../../widgets/facility/court_type_selector.dart';
 import '../../widgets/facility/slot_picker.dart';
 import '../../widgets/facility/sport_icon.dart';
 import '../../widgets/lfg/lfg_actions.dart';
-import '../../widgets/lfg/lfg_approval.dart';
 import '../../widgets/lfg/team_picker.dart';
 import '../../widgets/review/fair_play_guard.dart';
 import 'lfg_match_detail_screen.dart';
@@ -60,9 +60,9 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
   late LfgFormat _format = LfgFormat.forSport(_sport).last;
   late CourtType _courtType = _courtTypesFor(_sport).first;
 
-  /// Hình thức chọn được; có kèo Đội vs Đội thì môn nào cũng chọn được (môn vợt: đội 2 người).
-  static List<LfgFormat> _formatsFor(Sport sport) =>
-      AppRepositories.lfg.supportsTeamMatch ? LfgFormat.forSportWithTeams(sport) : LfgFormat.forSport(sport);
+  /// Hình thức chọn được (như Web, chốt 04/12/2026): môn vợt chỉ Đơn 1v1 / Đôi 2v2; bóng đá, bóng rổ bắt buộc
+  /// Đội vs Đội.
+  static List<LfgFormat> _formatsFor(Sport sport) => LfgFormat.forSport(sport);
 
   /// Kèo Đội vs Đội: chủ kèo chọn đội mình làm đội trưởng + số người mỗi đội.
   bool get _isTeamMatch => _format.isTeam && AppRepositories.lfg.supportsTeamMatch;
@@ -147,8 +147,6 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
   /// Trình độ kèo; `null` = mọi trình độ.
   SkillLevel? _skill;
 
-  /// Kèo cần duyệt người (mặc định tắt như Web). Kèo Đội vs Đội không dùng: BE cho đội nhận kèo vào ngay.
-  bool _requireApproval = false;
 
   /// Số ca liên tiếp muốn gộp (từ ca đã chọn, cùng sân con).
   int _slotCount = 1;
@@ -186,8 +184,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
       final day = DateTime(preset.start.year, preset.start.month, preset.start.day);
       if (_dates.contains(day)) _date = day;
     }
-    _loadDistricts();
-    _loadFacilities().then((_) => _applyPreset());
+    _start();
     if (_isTeamMatch) _loadTeams();
   }
 
@@ -238,6 +235,16 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
       dates.add(d);
     }
     return dates;
+  }
+
+  /// Thành phố mặc định theo vị trí trong khảo sát người chơi (không có thì TP.HCM), rồi mới tải sân.
+  Future<void> _start() async {
+    final city = await loadPreferredCity();
+    if (!mounted) return;
+    if (city.name != _city) setState(() => _city = city.name);
+    _loadDistricts();
+    await _loadFacilities();
+    _applyPreset();
   }
 
   /// Lỗi tải danh sách quận: bỏ trống bộ lọc quận, vẫn chọn sân bình thường.
@@ -396,7 +403,6 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
             skillLevel: _skill,
             hostTeamId: _isTeamMatch ? team?.id : null,
             sideSize: _isTeamMatch ? _sideSize : null,
-            requireApproval: !_isTeamMatch && _requireApproval,
           ),
           onRelease: () => AppRepositories.lfgFacility.releaseHold(hold.holdId),
         ),
@@ -631,10 +637,6 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
                   _chip(label: l.label, selected: _skill == l, onTap: () => setState(() => _skill = l)),
               ],
             ),
-            if (!_isTeamMatch) ...[
-              const SizedBox(height: 18),
-              LfgApprovalSwitch(value: _requireApproval, onChanged: (v) => setState(() => _requireApproval = v)),
-            ],
             const SizedBox(height: 18),
             _title(LfgStrings.stepNote),
             TextField(

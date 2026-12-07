@@ -10,7 +10,6 @@ import 'package:test1/data/mock/mock_team_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
 import 'package:test1/data/repositories/team_repository.dart';
 import 'package:test1/models/tournament_listing.dart';
-import 'package:test1/screens/tournament/tournament_bracket_screen.dart';
 import 'package:test1/screens/tournament/tournament_detail_screen.dart';
 import 'package:test1/screens/tournament/tournament_ticket_screen.dart';
 import 'package:test1/screens/tournament/tournaments_screen.dart';
@@ -116,17 +115,6 @@ void main() {
       () => teams.disband('team-pickle-q7'),
       throwsA(isA<TeamException>().having((e) => e.message, 'message', TeamStrings.inTournament)),
     );
-  });
-
-  testWidgets('sơ đồ: gom theo vòng, người thắng, tỉ số; chưa bốc thăm thì báo', (tester) async {
-    await pump(tester, const TournamentBracketScreen(divisionId: 'pd-bm-singles', title: 'Đơn nam'));
-    expect(find.text('Bán kết'), findsOneWidget);
-    expect(find.text('Chung kết'), findsOneWidget);
-    expect(find.byIcon(Icons.emoji_events), findsNWidgets(2));
-    expect(find.text('21'), findsWidgets);
-
-    await pump(tester, const TournamentBracketScreen(key: ValueKey('empty'), divisionId: 'pd-pickle-singles', title: 'Đơn mở rộng'));
-    expect(find.text(PlayerTournamentStrings.bracketEmpty), findsOneWidget);
   });
 
   testWidgets('lời mời giải nội bộ: banner ở tab Đã đăng ký, nhận lời thì được đăng ký', (tester) async {

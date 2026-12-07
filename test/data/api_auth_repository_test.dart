@@ -745,7 +745,7 @@ void main() {
       expect((await SessionStore.readUser())!.fullName, 'Tên Mới');
     });
 
-    test('sửa hồ sơ: chỉ gửi phần đổi (username / bio); đọc bio và số trận đã chơi', () async {
+    test('sửa hồ sơ: chỉ gửi phần đổi (bio), không gửi tên đăng nhập; đọc bio và số trận đã chơi', () async {
       meReturns({...account(userId, 'User1', 'Player'), 'bio': 'Cũ', 'matchesPlayed': 12});
       final before = await repo.getProfile();
       expect(before.bio, 'Cũ');
@@ -753,23 +753,17 @@ void main() {
 
       server.routes['PUT /api/auth/me'] = (
         200,
-        ok({...account(userId, 'user.moi', 'Player'), 'bio': 'Thích đánh đôi', 'matchesPlayed': 12}),
+        ok({...account(userId, 'User1', 'Player'), 'bio': 'Thích đánh đôi', 'matchesPlayed': 12}),
       );
-      final user = await repo.updateProfile(fullName: 'Test User', username: ' user.moi ', bio: ' Thích đánh đôi ');
-      expect(server.requests.last.data, {'username': 'user.moi', 'bio': 'Thích đánh đôi'});
-      expect(user.username, 'user.moi');
+      final user = await repo.updateProfile(fullName: 'Test User', bio: ' Thích đánh đôi ');
+      expect(server.requests.last.data, {'bio': 'Thích đánh đôi'});
+      expect(user.username, 'User1');
       expect((await SessionStore.readUser())!.bio, 'Thích đánh đôi');
 
       // Không đổi gì: không gọi BE.
       final count = server.requests.length;
-      await repo.updateProfile(fullName: 'Test User', username: 'user.moi', bio: 'Thích đánh đôi');
+      await repo.updateProfile(fullName: 'Test User', bio: 'Thích đánh đôi');
       expect(server.requests.length, count);
-
-      server.routes['PUT /api/auth/me'] = (409, {'statusCode': 409, 'message': 'Tên đăng nhập đã tồn tại.', 'data': null});
-      await expectLater(
-        repo.updateProfile(fullName: 'Test User', username: 'trung', bio: ''),
-        throwsA(isA<AuthException>().having((e) => e.message, 'message', 'Tên đăng nhập đã tồn tại.')),
-      );
     });
 
     test('xóa ảnh: gửi avatarUrl rỗng; BE trả chuỗi rỗng thì coi là chưa có ảnh', () async {
@@ -902,5 +896,38 @@ void main() {
     expect(JwtUtils.isExpired(_jwt(expiresAt: exp), now: DateTime.utc(2026, 10, 22, 9)), isFalse);
     expect(JwtUtils.isExpired(_jwt(expiresAt: exp), now: DateTime.utc(2026, 10, 22, 10)), isTrue);
     expect(JwtUtils.isExpired('khong-phai-jwt'), isTrue);
+  });
+
+  group('đăng nhập Facebook', () {
+    test('lỗi SDK: key hash / chưa Live có câu riêng, còn lại báo chung', () {
+      expect(
+        ApiAuthRepository.facebookFailureMessage('Invalid key hash. The key hash abc= does not match any stored key hashes.'),
+        AuthStrings.facebookKeyHash,
+      );
+      expect(
+        ApiAuthRepository.facebookFailureMessage('App not active: This app is not currently accessible.'),
+        AuthStrings.facebookAppNotLive,
+      );
+      expect(
+        ApiAuthRepository.facebookFailureMessage('This app is in development mode.'),
+        AuthStrings.facebookAppNotLive,
+      );
+      expect(ApiAuthRepository.facebookFailureMessage(null), AuthStrings.facebookLoginFailed);
+      expect(ApiAuthRepository.facebookFailureMessage('net::ERR'), AuthStrings.facebookLoginFailed);
+    });
+
+    test('email giả BE tạo cho tài khoản Facebook không có email coi như chưa có email', () {
+      expect(AppUser.realEmail('facebook_123@social.sportnexus.local'), '');
+      expect(AppUser.realEmail('Facebook_123@Social.SportNexus.Local'), '');
+      expect(AppUser.realEmail(' a@gmail.com '), 'a@gmail.com');
+      expect(AppUser.realEmail(null), '');
+      final user = AppUser.fromProfileJson({
+        'id': 'u1',
+        'fullName': 'A',
+        'email': 'facebook_123@social.sportnexus.local',
+        'roleName': 'Player',
+      });
+      expect(user.email, '');
+    });
   });
 }

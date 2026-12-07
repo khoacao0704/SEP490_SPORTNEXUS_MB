@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/owner_facility_strings.dart';
 import '../../core/strings/owner_slot_strings.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
 import '../../models/owner_facility.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/owner/closure_sheet.dart';
 import '../../widgets/owner/owner_badges.dart';
 import '../../widgets/owner/owner_cancel_dialog.dart';
 import '../../widgets/owner/photo_picker.dart';
@@ -19,7 +17,7 @@ import 'owner_slots_screen.dart';
 
 /// Chi tiết một cơ sở (FacilityDetail của Web): trạng thái duyệt / khóa, thông tin (Sửa thông tin),
 /// Sân & giá, Ca sân, ảnh (thêm / ảnh đại diện / xóa), tiện ích, đóng cơ sở.
-/// Mobile giữ thêm: banner tạm ngưng do khiếu nại và lịch tạm đóng (ngày nghỉ).
+/// Mobile giữ thêm: banner tạm ngưng do khiếu nại.
 /// Pop trả về `true` nếu đã có thay đổi.
 class OwnerFacilityDetailScreen extends StatefulWidget {
   final OwnerFacility facility;
@@ -148,15 +146,6 @@ class _OwnerFacilityDetailScreenState extends State<OwnerFacilityDetailScreen> {
     }
   }
 
-  Future<void> _removeClosure(FacilityClosure c) async {
-    try {
-      _apply(await AppRepositories.owner.removeClosure(_f.id, c.id));
-      if (mounted) showOwnerSnack(context, OwnerFacilityStrings.closureRemoved);
-    } catch (e) {
-      if (mounted) showOwnerSnack(context, ownerErrorMessage(e), error: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final f = _f;
@@ -184,7 +173,6 @@ class _OwnerFacilityDetailScreenState extends State<OwnerFacilityDetailScreen> {
               _courtsAndSlots(f),
               _photosCard(),
               _amenitiesCard(),
-              if (f.isApproved) _closuresSection(f),
               _closeCard(),
             ],
           ),
@@ -429,56 +417,6 @@ class _OwnerFacilityDetailScreenState extends State<OwnerFacilityDetailScreen> {
               ),
           ],
         ),
-    ]);
-  }
-
-  Widget _closuresSection(OwnerFacility f) {
-    final active = f.activeClosures(DateTime.now());
-    return _card(children: [
-      Wrap(
-        spacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          const Text(OwnerFacilityStrings.sectionClosures, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          TextButton.icon(
-            onPressed: () async {
-              final updated = await showClosureSheet(context, f);
-              _apply(updated);
-              if (updated != null && mounted) showOwnerSnack(context, OwnerFacilityStrings.closureAdded);
-            },
-            icon: const Icon(Icons.block, size: 18),
-            label: const Text(OwnerFacilityStrings.addClosure),
-          ),
-        ],
-      ),
-      if (active.isEmpty)
-        const Text(OwnerFacilityStrings.noClosures, style: TextStyle(color: AppColors.textSecondary))
-      else
-        for (final c in active)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                const Icon(Icons.block, size: 18, color: Colors.red),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${c.isWholeFacility ? OwnerFacilityStrings.wholeFacility : f.courtFor(c.sport!, c.courtType!)?.label ?? ''}'
-                        ' • ${OwnerFacilityStrings.closureRange(Formatters.dayMonth(c.from), Formatters.dayMonth(c.to))}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(c.reason, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                ),
-                TextButton(onPressed: () => _removeClosure(c), child: const Text(OwnerFacilityStrings.reopen)),
-              ],
-            ),
-          ),
     ]);
   }
 

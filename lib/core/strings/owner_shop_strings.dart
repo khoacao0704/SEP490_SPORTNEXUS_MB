@@ -54,7 +54,12 @@ class OwnerShopStrings {
   static String note(String n) => 'Ghi chú: $n';
   static const String collect = 'Tiền thu tại quầy';
   static const String cancelOrder = 'Hủy';
-  static String cancelConfirm(int qty, String product, String customer) => 'Hủy đơn $qty × $product của $customer?';
+  static String cancelTitle(int qty, String product) => 'Hủy đơn $qty × $product';
+  static String cancelReason(String customer) => 'Lý do (gửi kèm thông báo cho $customer, không bắt buộc)';
+  static const String cancelReasonHint = 'VD: Hết hàng';
+  static const String keepOrder = 'Giữ đơn';
+  static const String confirmCancel = 'Hủy đơn';
+  static const String customerFallback = 'khách';
   static const String orderUpdated = 'Đã cập nhật đơn.';
   static const String orderCancelled = 'Đã hủy đơn.';
 
@@ -72,7 +77,7 @@ class OwnerShopStrings {
   static const String fName = 'Tên sản phẩm';
   static const String fNameHint = 'VD: Nước suối 500ml';
   static const String fDescription = 'Mô tả';
-  static const String fPrice = 'Giá (đ)';
+  static const String fPrice = 'Giá (Điểm)';
   static const String fStock = 'Tồn kho';
   static const String fImage = 'Ảnh';
   static const String uploadImage = 'Tải ảnh lên';
@@ -85,8 +90,10 @@ class OwnerShopStrings {
   static const String created = 'Đã thêm sản phẩm.';
   static const String updated = 'Đã cập nhật sản phẩm.';
   static const String errName = 'Nhập tên sản phẩm.';
-  static const String errPrice = 'Giá không hợp lệ.';
-  static const String errStock = 'Tồn kho phải là số nguyên ≥ 0.';
+  static const String errNameLength = 'Tên sản phẩm tối đa 100 ký tự.';
+  static const String errPrice = 'Giá phải lớn hơn 0 và không quá 100.000.000 Điểm.';
+  static const String errStock = 'Tồn kho phải là số nguyên từ 0 đến 100.000.';
+  static const String stockChanged = 'Tồn kho vừa thay đổi (khách vừa đặt / hủy). Đã tải lại, hãy sửa trên số mới.';
   static const String notFound = 'Không tìm thấy sản phẩm.';
   static const String orderNotFound = 'Không tìm thấy đơn.';
   static const String badTransition = 'Đơn này không chuyển sang trạng thái đó được.';

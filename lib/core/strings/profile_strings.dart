@@ -13,8 +13,8 @@ class ProfileStrings {
   static const String usernameLabel = 'Tên đăng nhập';
   static const String phoneLabel = 'Số điện thoại';
   static const String emailLabel = 'Email';
-  static const String lockedFieldsNote = 'Email chưa đổi được trên app. Liên hệ Quản trị viên nếu cần thay đổi.';
-  static const String usernameNote = 'Đổi tên đăng nhập thì lần sau đăng nhập bằng tên mới.';
+  static const String lockedFieldsNote =
+      'Tên đăng nhập và email không đổi được trên app. Liên hệ Quản trị viên nếu cần thay đổi.';
   static const String bioLabel = 'Giới thiệu bản thân (không bắt buộc)';
   static const String bioHint = 'Ví dụ: Chơi cầu lông 3 năm, thích đánh đôi buổi tối';
   static const int bioMaxLength = 500;
@@ -83,4 +83,15 @@ class ProfileStrings {
   static const String wrongDeletePassword = 'Mật khẩu xác nhận không chính xác.';
   static const String deleted = 'Tài khoản của bạn đã được xóa.';
   static const String cancel = 'Hủy';
+
+  // Môn và trình độ trong Hồ sơ (như Web: GET / PUT /api/auth/me/sports).
+  static const String sportsTitle = 'Môn và trình độ';
+  static const String addSport = 'Thêm môn';
+  static const String sportsEmpty = 'Bạn chưa thêm môn thể thao nào. Bấm "Thêm môn" để bắt đầu.';
+  static const String pickSport = 'Chọn môn thể thao';
+  static String removeSportConfirm(String sport) => 'Xóa môn "$sport" khỏi hồ sơ?';
+  static const String removeSport = 'Xóa môn';
+  static const String sportsSaved = 'Đã cập nhật môn và trình độ.';
+  static const String sportsLoadError = 'Không tải được môn thể thao.';
+  static const String sportsAllAdded = 'Bạn đã thêm đủ các môn.';
 }

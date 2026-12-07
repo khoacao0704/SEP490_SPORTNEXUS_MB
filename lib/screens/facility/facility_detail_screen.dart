@@ -12,6 +12,7 @@ import '../../models/recurring_plan.dart';
 import '../../models/sport.dart';
 import '../../models/time_slot.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/facility/facility_tournaments_section.dart';
 import '../../widgets/booking/recurring_booking_section.dart';
 import '../../widgets/facility/amenity_icon.dart';
 import '../../widgets/facility/court_type_selector.dart';
@@ -377,11 +378,24 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
     if (_selected.isEmpty || _courtsMismatch != null) return;
     final plan = _recurring ? _plan : null;
     if (_recurring && !_planReady) return;
+    final count = (plan?.slots ?? _selectedSorted).length;
+    if (count > BookingLimits.maxSlotsPerBooking) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(BookingStrings.tooManySlots(count)), backgroundColor: Colors.red));
+      return;
+    }
+    // Dưới 4 tuần: đặt các buổi như đơn thường (không phải gói, không giảm) — như Web.
+    final package = plan != null && _weeks >= RecurringBookingRules.minSessions ? plan : null;
 
     setState(() => _isHolding = true);
     SlotHold hold;
     try {
-      hold = await AppRepositories.facility.holdSlots(plan?.slots ?? _selectedSorted);
+      hold = await AppRepositories.facility.holdSlots(
+        plan?.slots ?? _selectedSorted,
+        reserve: true,
+        isRecurring: package != null,
+      );
     } on FacilityException catch (e) {
       if (!mounted) return;
       setState(() => _isHolding = false);
@@ -394,7 +408,7 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
 
     // Gói gửi BE lấy bản khung mới nhất trong lượt giữ (cùng id).
     final held = {for (final s in hold.slots) s.id: s};
-    final summary = plan == null ? '' : _recurringSummary(_selectedSorted, _weekdays);
+    final summary = package == null ? '' : _recurringSummary(_selectedSorted, _weekdays);
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -403,22 +417,22 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
           courtName: _facility.name,
           location: _locationLabel,
           // Gói: các ngày liệt kê ở khối "Các buổi trong lịch" của màn Thanh toán.
-          dateTime: plan == null ? describeSlotSchedule(hold.slots) : summary,
+          dateTime: package == null ? describeSlotSchedule(hold.slots) : summary,
           totalAmount: hold.totalPrice,
           initialSecondsRemaining: hold.secondsRemaining(DateTime.now()),
           hold: hold,
           packageDiscountPercent: _facility.recurringDiscountPercent,
-          recurring: plan == null
+          recurring: package == null
               ? null
               : RecurringCheckout(
                   sessions: hold.slots.length,
                   discountPercent: _facility.recurringDiscountPercent,
                   summary: summary,
                   packages: [
-                    for (final p in plan.packages) [for (final s in p) held[s.id] ?? s],
+                    for (final p in package.packages) [for (final s in p) held[s.id] ?? s],
                   ],
                   days: [
-                    for (final d in plan.sessions)
+                    for (final d in package.sessions)
                       RecurringSession(date: d.date, slots: [for (final s in d.slots) held[s.id] ?? s], issue: d.issue),
                   ],
                 ),
@@ -494,6 +508,7 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                 _buildAboutSection(),
                 // Chỉ hiện khi người dùng có đơn ở cơ sở này, chưa check-in.
                 FacilityShopSection(facilityId: _facility.id, facilityName: _facility.name),
+                FacilityTournamentsSection(facilityId: _facility.id),
                 FacilityReviewsSection(facilityId: _facility.id, facilityName: _facility.name),
                 const SizedBox(height: 24),
               ],

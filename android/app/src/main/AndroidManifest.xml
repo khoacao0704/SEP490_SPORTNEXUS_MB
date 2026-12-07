@@ -6,7 +6,7 @@
     <!-- Thông báo đẩy (Android 13+ phải xin quyền lúc chạy). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
-        android:label="test1"
+        android:label="SportNexus"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -79,5 +79,7 @@
         </intent>
         <!-- Đăng nhập Facebook bằng app Facebook nếu máy có cài. -->
         <package android:name="com.facebook.katana" />
+        <!-- SDK Facebook yêu cầu khai thêm provider này (Android 11+), thiếu thì log cảnh báo "package visibility". -->
+        <provider android:authorities="com.facebook.katana.provider.PlatformProvider" />
     </queries>
 </manifest>

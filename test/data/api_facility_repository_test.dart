@@ -22,6 +22,9 @@ class _FakeServer implements HttpClientAdapter {
 
   void ok(String path, Object? data) => routes['GET $path'] = (200, {'statusCode': 200, 'message': 'Success', 'data': data});
 
+  void route(String method, String path, int status, Object? data, {String message = 'Success'}) =>
+      routes['$method $path'] = (status, {'statusCode': status, 'message': message, 'data': data});
+
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     requests.add(options);
@@ -498,7 +501,7 @@ void main() {
     expect(server.requests.where((r) => r.path == ApiFacilityRepository.facilityPath('f1')), hasLength(1));
   });
 
-  group('giữ chỗ trên máy (BE chưa có API giữ chỗ)', () {
+  group('giữ chỗ: đặt sân khóa trên server (POST /bookings/hold), tạo kèo LFG đếm trên máy', () {
     setUp(() {
       server.ok(ApiFacilityRepository.availabilityPath('f1'), {
         'facilityId': 'f1',
@@ -560,5 +563,81 @@ void main() {
       await repo.releaseHold(hold.holdId);
       await expectLater(repo.transferHold(hold.holdId, until: until), throwsA(isA<FacilityException>()));
     });
+
+    test('đặt sân (như Web): POST /bookings/hold giữ 5 phút theo heldUntil; nhả bằng DELETE', () async {
+      final all = await slots();
+      server.route('POST', ApiFacilityRepository.holdPath, 200, {'heldUntil': '2030-01-05T05:30:00', 'holdSeconds': 300});
+      server.route('DELETE', ApiFacilityRepository.holdPath, 200, null);
+
+      final hold = await repo.holdSlots([all[0], all[1]], reserve: true, isRecurring: true);
+      final post = server.requests.lastWhere((r) => r.method == 'POST');
+      expect(post.data, {
+        'courtSlotId': null,
+        'numberOfSlots': 1,
+        'courtSlotIds': ['s1', 's2'],
+        'participantIds': <String>[],
+        'voucherId': null,
+        'isRecurring': true,
+      });
+      // heldUntil không ghi múi giờ = giờ Việt Nam.
+      expect(hold.expiresAt, DateTime.parse('2030-01-05T05:30:00+07:00').toLocal());
+
+      await repo.releaseHold(hold.holdId);
+      expect(server.requests.where((r) => r.method == 'DELETE'), hasLength(1));
+      // Nhả lần nữa không gọi lại.
+      await repo.releaseHold(hold.holdId);
+      expect(server.requests.where((r) => r.method == 'DELETE'), hasLength(1));
+    });
+
+    test('đổi voucher / người chia tiền: gửi lại lượt giữ kèm thông tin mới, gia hạn theo holdSeconds', () async {
+      final all = await slots();
+      server.route('POST', ApiFacilityRepository.holdPath, 200, {'holdSeconds': 300});
+      final hold = await repo.holdSlots([all[0]], reserve: true);
+      final renewed = await repo.renewHold(hold, participantIds: ['u2', 'u3']);
+      expect((server.requests.last.data as Map)['participantIds'], ['u2', 'u3']);
+      expect(renewed.expiresAt.difference(DateTime.now()).inSeconds, closeTo(300, 5));
+    });
+
+    test('ca đã có người giữ (409): báo chọn ca khác, không giữ; lỗi khác vẫn cho thanh toán (đếm trên máy)', () async {
+      final all = await slots();
+      server.route('POST', ApiFacilityRepository.holdPath, 409, null, message: 'Slot held');
+      await expectLater(
+        repo.holdSlots([all[0]], reserve: true),
+        throwsA(isA<FacilityException>().having((e) => e.message, 'message', FacilityStrings.slotHeldByOther)),
+      );
+
+      server.route('POST', ApiFacilityRepository.holdPath, 400, null, message: 'Số dư ví không đủ');
+      final hold = await repo.holdSlots([all[0]], reserve: true);
+      expect(hold.expiresAt.difference(DateTime.now()).inSeconds, closeTo(300, 5));
+      // Không khóa trên server: gia hạn trả nguyên, nhả không gọi DELETE.
+      expect(await repo.renewHold(hold, voucherId: 'v1'), same(hold));
+      await repo.releaseHold(hold.holdId);
+      expect(server.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    });
+
+    test('tạo kèo LFG (không reserve): không gọi API giữ chỗ', () async {
+      await repo.holdSlots([(await slots())[0]]);
+      expect(server.requests.where((r) => r.path == ApiFacilityRepository.holdPath), isEmpty);
+    });
+  });
+
+  test('tìm sân lọc khung giờ (như Web): gửi date / fromTime / toTime, đọc availableSlotCount', () async {
+    server.ok(ApiFacilityRepository.searchPath, {
+      'items': [
+        {..._searchItem(), 'availableSlotCount': 5},
+      ],
+      'totalItems': 1,
+    });
+    final page = await repo.searchFacilitiesPage(
+      FacilitySearchQuery(city: '', date: DateTime(2030, 1, 5), fromMinutes: 17 * 60, toMinutes: 23 * 60 + 15),
+    );
+    final params = server.requests.last.queryParameters;
+    expect(params['date'], '2030-01-05');
+    expect(params['fromTime'], '17:00');
+    expect(params['toTime'], '23:15');
+    expect(page.items.single.availableSlotCount, 5);
+
+    await repo.searchFacilitiesPage(const FacilitySearchQuery(city: ''));
+    expect(server.requests.last.queryParameters.containsKey('fromTime'), isFalse);
   });
 }

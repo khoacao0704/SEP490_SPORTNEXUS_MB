@@ -47,6 +47,9 @@ class ShopProductInput {
   final String? imageUrl;
   final bool isActive;
 
+  /// Khi sửa: tồn kho lúc mở form. BE trả 409 nếu tồn kho đã đổi (khách vừa đặt / hủy), không ghi đè (như Web).
+  final int? expectedStock;
+
   const ShopProductInput({
     required this.name,
     required this.price,
@@ -54,7 +57,13 @@ class ShopProductInput {
     this.description,
     this.imageUrl,
     this.isActive = true,
+    this.expectedStock,
   });
+
+  // Giới hạn như BE / Web.
+  static const int maxName = 100;
+  static const int maxPrice = 100000000;
+  static const int maxStock = 100000;
 
   Map<String, dynamic> toJson() => {
         'name': name.trim(),
@@ -63,6 +72,7 @@ class ShopProductInput {
         'stock': stock,
         'imageUrl': imageUrl,
         'isActive': isActive,
+        'expectedStock': ?expectedStock,
       };
 }
 

@@ -48,6 +48,9 @@ class MockOwnerComplaintData {
             resolvedAt: adminNote == null ? null : ago(hoursAgo - 10),
             refundedAmount: refundedPct == null ? null : amount * refundedPct ~/ 100,
             appliedRefundPercentage: refundedPct,
+            // Hạn giải trình 48 giờ kể từ lúc khách gửi (như BE).
+            ownerResponseDeadline: ago(hoursAgo - 48),
+            isOwnerResponseOverdue: status == ComplaintStatus.pending && hoursAgo >= 48,
           ),
         );
 

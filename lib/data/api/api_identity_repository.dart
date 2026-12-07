@@ -50,6 +50,7 @@ class ApiIdentityRepository implements IdentityRepository {
           'idFrontImageUrl': s.idFrontImageUrl,
           'idBackImageUrl': s.idBackImageUrl,
           'selfieImageUrl': s.selfieImageUrl,
+          'businessLicenseUrl': ?s.businessLicenseUrl,
         }));
     final parsed = data is Map ? fromApi(Map<String, dynamic>.from(data)) : null;
     // BE không trả hồ sơ thì coi như vừa gửi, đang chờ duyệt.

@@ -25,6 +25,10 @@ class AppUser {
   /// Số trận đã chơi (BE tính theo số lần check-in).
   final int matchesPlayed;
 
+  /// `false`: tài khoản bị Admin khóa (BE `isActive`). Owner bị khóa: cơ sở ngừng nhận đặt mới,
+  /// không tạo cơ sở / giải mới, không rút tiền (như Web).
+  final bool isActive;
+
   const AppUser({
     required this.id,
     this.username = '',
@@ -39,6 +43,7 @@ class AppUser {
     this.createdAt,
     this.bio = '',
     this.matchesPlayed = 0,
+    this.isActive = true,
   });
 
   /// Tài khoản tạo bằng Google / Facebook chưa có SĐT (BE: login trả null, /auth/me trả "") → phải thêm SĐT.
@@ -48,6 +53,15 @@ class AppUser {
   String get initial {
     final name = fullName.trim().isNotEmpty ? fullName.trim() : username.trim();
     return name.isEmpty ? '?' : name.split(RegExp(r'\s+')).last[0].toUpperCase();
+  }
+
+  /// Đuôi email giả BE tạo cho tài khoản Facebook không có email (facebook_{id}@social.sportnexus.local).
+  static const String _placeholderEmailDomain = '@social.sportnexus.local';
+
+  /// Email thật của người dùng; email giả do BE tạo coi như chưa có email (không hiện, không mời xác thực).
+  static String realEmail(Object? value) {
+    final email = (value as String?)?.trim() ?? '';
+    return email.toLowerCase().endsWith(_placeholderEmailDomain) ? '' : email;
   }
 
   static String? _avatar(Object? value) {
@@ -60,7 +74,7 @@ class AppUser {
       id: json['id'] as String,
       username: json['username'] as String? ?? '',
       fullName: json['fullName'] as String,
-      email: json['email'] as String,
+      email: realEmail(json['email']),
       phone: json['phone'] as String,
       role: UserRole.fromApi(json['role'] as String?),
       fairPlayScore: (json['fairPlayScore'] as num?)?.toInt() ?? 100,
@@ -70,6 +84,7 @@ class AppUser {
       createdAt: json['createdAt'] == null ? null : DateTime.tryParse(json['createdAt'] as String)?.toLocal(),
       bio: json['bio'] as String? ?? '',
       matchesPlayed: (json['matchesPlayed'] as num?)?.toInt() ?? 0,
+      isActive: json['isActive'] as bool? ?? true,
     );
   }
 
@@ -80,7 +95,7 @@ class AppUser {
       id: json['id'] as String,
       username: json['username'] as String? ?? '',
       fullName: json['fullName'] as String? ?? '',
-      email: json['email'] as String? ?? '',
+      email: realEmail(json['email']),
       phone: json['phone'] as String? ?? '',
       role: UserRole.fromApi(json['roleName'] as String?),
       fairPlayScore: (json['fairPlayScore'] as num?)?.round() ?? 100,
@@ -90,6 +105,7 @@ class AppUser {
       createdAt: createdAt == null ? null : DateTime.tryParse(createdAt)?.toLocal(),
       bio: json['bio'] as String? ?? '',
       matchesPlayed: (json['matchesPlayed'] as num?)?.toInt() ?? 0,
+      isActive: json['isActive'] as bool? ?? true,
     );
   }
 
@@ -115,6 +131,7 @@ class AppUser {
         createdAt: createdAt,
         bio: bio ?? this.bio,
         matchesPlayed: matchesPlayed,
+        isActive: isActive,
       );
 
   Map<String, dynamic> toJson() => {
@@ -131,5 +148,6 @@ class AppUser {
         'createdAt': createdAt?.toUtc().toIso8601String(),
         'bio': bio,
         'matchesPlayed': matchesPlayed,
+        'isActive': isActive,
       };
 }

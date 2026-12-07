@@ -177,6 +177,35 @@ class MockBookingRepository implements BookingRepository {
     return bookings;
   }
 
+  /// Giả lập: trùng giờ với đơn sắp tới (chưa hủy) của người dùng.
+  @override
+  Future<ScheduleConflictCheck> checkScheduleConflicts({
+    required List<TimeSlot> slots,
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool recurring = false,
+  }) async {
+    await _delay();
+    final me = await _requireUser();
+    final now = _now();
+    final conflicts = [
+      for (final b in await _all())
+        if ((b.bookerId == me.id || b.payments.any((p) => p.userId == me.id)) &&
+            b.status(now) == BookingStatus.upcoming &&
+            slots.any((s) => s.start.isBefore(b.end) && b.start.isBefore(s.end)))
+          ScheduleConflict(
+            isLfg: false,
+            facilityName: b.facilityName,
+            courtName: b.courtName ?? '',
+            start: b.start,
+            end: b.end,
+          ),
+    ];
+    return conflicts.isEmpty
+        ? const ScheduleConflictCheck()
+        : ScheduleConflictCheck(message: BookingStrings.scheduleConflictDefault, conflicts: conflicts);
+  }
+
   @override
   Future<List<Booking>> getMyBookings() async {
     await _delay();

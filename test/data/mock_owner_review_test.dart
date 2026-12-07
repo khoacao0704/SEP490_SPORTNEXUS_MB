@@ -6,7 +6,6 @@ import 'package:test1/data/mock/mock_notification_repository.dart';
 import 'package:test1/data/mock/mock_owner_repository.dart';
 import 'package:test1/data/repositories/owner_repository.dart';
 import 'package:test1/models/app_notification.dart';
-import 'package:test1/models/facility_review.dart';
 import 'package:test1/models/owner_complaint.dart';
 
 void main() {
@@ -65,17 +64,6 @@ void main() {
       r = (await repo.getFacilityReviews()).items.first;
       expect(r.hasReply, isFalse);
       expect(r.comment, isNotEmpty, reason: 'đánh giá của khách vẫn giữ');
-    });
-
-    test('báo cáo đánh giá (mobile): một lần, chờ Admin xem xét', () async {
-      final reported = await repo.reportReview('rv-01', ReportReason.offensive, note: ' chửi bậy ');
-      expect(reported.report!.status, ReportStatus.pending);
-      expect(reported.report!.note, 'chửi bậy');
-      expect(reported.canReport, isFalse);
-      expect(reported.isHidden, isFalse);
-
-      await expectLater(repo.reportReview('rv-01', ReportReason.spam), throwsOwner(OwnerReviewStrings.alreadyReported));
-      await expectLater(repo.reportReview('rv-08', ReportReason.spam), throwsOwner(OwnerReviewStrings.alreadyReported));
     });
 
     test('người chơi không xem được đánh giá của chủ sân', () async {

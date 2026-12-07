@@ -66,6 +66,10 @@ class OwnerComplaint {
   final int? refundedAmount;
   final int? appliedRefundPercentage;
 
+  /// Hạn giải trình 48 giờ (chỉ khiếu nại BOOKING / FACILITY); quá hạn cơ sở bị tạm ngưng (như Web).
+  final DateTime? ownerResponseDeadline;
+  final bool isOwnerResponseOverdue;
+
   const OwnerComplaint({
     required this.id,
     required this.status,
@@ -90,7 +94,19 @@ class OwnerComplaint {
     this.resolvedAt,
     this.refundedAmount,
     this.appliedRefundPercentage,
+    this.ownerResponseDeadline,
+    this.isOwnerResponseOverdue = false,
   });
+
+  /// Nhãn hạn phản hồi như Web: chỉ khi còn Chờ xử lý. `(true, 0)` = quá hạn; `(false, giờ còn lại)`; `null` = không nhắc.
+  (bool overdue, int hours)? deadlineAt(DateTime now) {
+    if (status != ComplaintStatus.pending) return null;
+    if (isOwnerResponseOverdue) return (true, 0);
+    final d = ownerResponseDeadline;
+    if (d == null) return null;
+    final hours = (d.difference(now).inMinutes / 60).ceil();
+    return hours <= 0 ? null : (false, hours);
+  }
 
   String? get contact => reporterPhone ?? reporterEmail;
 
@@ -130,6 +146,8 @@ class OwnerComplaint {
         resolvedAt: resolvedAt ?? this.resolvedAt,
         refundedAmount: refundedAmount ?? this.refundedAmount,
         appliedRefundPercentage: appliedRefundPercentage ?? this.appliedRefundPercentage,
+        ownerResponseDeadline: ownerResponseDeadline,
+        isOwnerResponseOverdue: isOwnerResponseOverdue,
       );
 
   factory OwnerComplaint.fromJson(Map<String, dynamic> json) {
@@ -165,6 +183,8 @@ class OwnerComplaint {
       resolvedAt: date(json['resolvedAt']),
       refundedAmount: n(json['refundedAmount']),
       appliedRefundPercentage: n(json['appliedRefundPercentage']),
+      ownerResponseDeadline: date(json['ownerResponseDeadline']),
+      isOwnerResponseOverdue: json['isOwnerResponseOverdue'] == true,
     );
   }
 }

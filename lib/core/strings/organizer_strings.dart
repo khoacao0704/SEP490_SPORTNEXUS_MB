@@ -83,7 +83,10 @@ class OrganizerStrings {
   static String formatFix(String error) => '$error Đổi thể thức hoặc số người tối đa.';
 
   // ---- Chi tiết / quản lý ----
-  static const String manageTitle = 'Quản lý giải';
+  static const String manageTitle = 'Thông tin giải';
+  static const String manageOnWeb =
+      'Tạo giải và quản lý giải (sửa, mời, điểm danh, sinh sơ đồ, xếp sân, nhập tỉ số, khiếu nại, hủy) chỉ làm trên web SportNexus.';
+  static const String createOnWeb = 'Tạo giải đấu mới chỉ làm được trên web SportNexus. Tại đây bạn xem lại các giải mình đã tạo.';
   static const String pendingBanner = 'Giải đang chờ Admin duyệt: chưa hiện công khai và chưa nhận đăng ký.';
   static String rejectedBanner(String note) => note.isEmpty ? 'Admin đã từ chối giải.' : 'Admin đã từ chối giải: $note';
   static const String internalBanner =

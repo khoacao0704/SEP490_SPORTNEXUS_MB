@@ -7,6 +7,7 @@ import 'package:test1/data/app_repositories.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_facility_repository.dart';
 import 'package:test1/data/mock/mock_lfg_repository.dart';
+import 'package:test1/data/mock/mock_player_profile_repository.dart';
 import 'package:test1/data/mock/mock_review_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
 import 'package:test1/core/constants/lfg_rules.dart';
@@ -33,6 +34,7 @@ void main() {
     AppRepositories.paymentWallet = AppRepositories.bookingWallet = wallet;
     AppRepositories.review = review;
     AppRepositories.lfg = lfg;
+    AppRepositories.playerProfile = MockPlayerProfileRepository();
     AppRepositories.auth = MockAuthRepository(latency: Duration.zero);
     AppRepositories.facility = AppRepositories.lfgFacility = MockFacilityRepository(latency: Duration.zero);
     await loginAs('player@sportnexus.vn');
@@ -51,7 +53,7 @@ void main() {
     return feed.map((i) => i.match).firstWhere((m) => m.facilityName == facilityName);
   }
 
-  testWidgets('bảng tin: hiện kèo, lọc theo môn; tab Kèo của tôi', (tester) async {
+  testWidgets('bảng tin: hiện kèo, lọc theo môn; tab Kèo tôi tạo / Kèo tôi tham gia', (tester) async {
     await pump(tester, const LfgScreen());
     expect(find.text('Sân Bóng Hoa Lư • Sân 1 • Quận 1'), findsOneWidget);
     expect(find.text(LfgStrings.joined), findsOneWidget); // kèo Gò Vấp đang tham gia
@@ -75,7 +77,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sân Bóng Hoa Lư • Sân 1 • Quận 1'), findsNothing);
 
-    await tester.tap(find.text(LfgStrings.tabMine));
+    // 3 tab như Web: kèo đang tham gia (không phải chủ kèo) chỉ nằm ở tab Kèo tôi tham gia.
+    await tester.tap(find.text(LfgStrings.tabHosted));
+    await tester.pumpAndSettle();
+    expect(find.text('Gò Vấp Arena • Sân 4 • Gò Vấp'), findsNothing);
+    await tester.tap(find.text(LfgStrings.tabJoined));
     await tester.pumpAndSettle();
     expect(find.text('Gò Vấp Arena • Sân 4 • Gò Vấp'), findsOneWidget);
   });
@@ -116,14 +122,14 @@ void main() {
     expect(find.text(LfgStrings.leave), findsOneWidget);
   });
 
-  testWidgets('rời kèo chưa đủ người: hỏi xác nhận, được hoàn 100%', (tester) async {
+  testWidgets('rời kèo chưa đủ người: hỏi xác nhận, được hoàn cọc theo bậc (Web)', (tester) async {
     final match = await tester.runAsync(() => seed('Gò Vấp Arena'));
     await pump(tester, LfgMatchDetailScreen(matchId: match!.id));
 
     await tester.tap(find.text(LfgStrings.leave));
     await tester.pumpAndSettle();
     expect(find.text(LfgStrings.confirmLeaveTitle), findsOneWidget);
-    expect(find.textContaining('Bạn được hoàn 100%'), findsOneWidget);
+    expect(find.textContaining('Bạn được hoàn'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.leave));
     await tester.pumpAndSettle();
@@ -192,7 +198,7 @@ void main() {
     expect(find.text(LfgStrings.depositExplain(LfgFormat.singles.label, 2, false)), findsOneWidget);
   });
 
-  testWidgets('kèo đã chốt nhưng còn trước T−48h: vẫn rời được (hoàn 100%)', (tester) async {
+  testWidgets('kèo đã chốt nhưng còn trước T−48h: vẫn rời được (hoàn theo bậc)', (tester) async {
     final match = await tester.runAsync(() => lfg.getMyMatches());
     final full = match!.firstWhere((m) => m.facilityName == 'Pickleball Thảo Điền');
     await pump(tester, LfgMatchDetailScreen(matchId: full.id));
@@ -203,6 +209,6 @@ void main() {
     expect(find.text(LfgStrings.confirmLeaveTitle), findsOneWidget);
     await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.leave));
     await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.leftMessage(full.depositPerSlot)), findsOneWidget);
+    expect(find.text(LfgStrings.leftMessage(full.leaveRefund(DateTime.now()))), findsOneWidget);
   });
 }

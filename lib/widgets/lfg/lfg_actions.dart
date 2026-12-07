@@ -16,8 +16,16 @@ import 'team_picker.dart';
 Future<LfgMatch?> flashClaimMatch(BuildContext context, LfgMatch match) async {
   if (!await ensureCanJoinLfg(context) || !context.mounted) return null;
 
+  // Kèo đối kháng cá nhân (có phe A / B): chọn phe hoặc để hệ thống tự xếp — như Web.
+  String? side;
+  if (hasSides(match)) {
+    final picked = await pickClaimSide(context, match);
+    if (picked == null || !context.mounted) return null;
+    side = picked.isEmpty ? null : picked;
+  }
+
   // Kèo cần duyệt: chỉ gửi yêu cầu, chưa trừ Điểm → không qua màn thanh toán.
-  if (match.requireApproval && !match.isTeamMatch) return _requestToJoin(context, match);
+  if (match.requireApproval && !match.isTeamMatch) return _requestToJoin(context, match, side: side);
 
   // Kèo Đội vs Đội: đội trưởng chọn đội của mình để nhận kèo thay cả đội.
   Team? team;
@@ -60,7 +68,7 @@ Future<LfgMatch?> flashClaimMatch(BuildContext context, LfgMatch match) async {
         ),
         amount: claim.amount,
         expiresAt: claim.expiresAt,
-        onConfirm: () => AppRepositories.lfg.confirmClaim(claim.claimId, teamId: team?.id),
+        onConfirm: () => AppRepositories.lfg.confirmClaim(claim.claimId, teamId: team?.id, side: side),
         onRelease: () => AppRepositories.lfg.releaseClaim(claim.claimId),
       ),
     ),
@@ -79,7 +87,7 @@ Future<LfgMatch?> flashClaimMatch(BuildContext context, LfgMatch match) async {
 }
 
 /// Gửi yêu cầu vào kèo cần chủ kèo duyệt. Trả về kèo (myStatus = chờ duyệt) hoặc `null`.
-Future<LfgMatch?> _requestToJoin(BuildContext context, LfgMatch match) async {
+Future<LfgMatch?> _requestToJoin(BuildContext context, LfgMatch match, {String? side}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -99,7 +107,7 @@ Future<LfgMatch?> _requestToJoin(BuildContext context, LfgMatch match) async {
   if (ok != true || !context.mounted) return null;
   try {
     final claim = await AppRepositories.lfg.claimSlot(match.id);
-    final sent = await AppRepositories.lfg.confirmClaim(claim.claimId);
+    final sent = await AppRepositories.lfg.confirmClaim(claim.claimId, side: side);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(LfgStrings.requestSent)));
     }
@@ -223,4 +231,50 @@ Future<String?> confirmLfgWithReason(
 
 void showLfgError(BuildContext context, String message) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
+}
+
+/// Kèo đối kháng cá nhân có chia phe A / B (BE trả sideSize, không phải kèo đội) — như Web.
+bool hasSides(LfgMatch match) => (match.sideSize ?? 0) > 0 && !match.isTeamMatch;
+
+/// Chọn phe khi nhận suất: "A" / "B", chuỗi rỗng = để hệ thống tự xếp, `null` = đóng (không nhận).
+/// Phe đã đủ người thì không chọn được.
+Future<String?> pickClaimSide(BuildContext context, LfgMatch match) {
+  final size = match.sideSize ?? 1;
+  int taken(String side) => match.members.where((m) => m.side?.toUpperCase() == side).length;
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: AppColors.white,
+    builder: (sheet) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                LfgStrings.pickSideTitle,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textMain),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.shuffle, color: AppColors.primaryGreen),
+              title: const Text(LfgStrings.sideAuto),
+              onTap: () => Navigator.pop(sheet, ''),
+            ),
+            for (final side in const ['A', 'B'])
+              ListTile(
+                leading: Icon(Icons.groups_outlined, color: taken(side) >= size ? Colors.grey : AppColors.primaryGreen),
+                title: Text(LfgStrings.sideLabel(side, taken(side), size)),
+                subtitle: taken(side) >= size ? const Text(LfgStrings.sideFull) : null,
+                enabled: taken(side) < size,
+                onTap: () => Navigator.pop(sheet, side),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
 }

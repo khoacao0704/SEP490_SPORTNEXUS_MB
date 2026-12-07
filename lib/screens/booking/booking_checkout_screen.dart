@@ -8,8 +8,10 @@ import '../../core/utils/formatters.dart';
 import '../../core/constants/booking_rules.dart';
 import '../../core/constants/split_payment_rules.dart';
 import '../../core/strings/booking_strings.dart';
+import '../../core/strings/facility_strings.dart';
 import '../../core/strings/split_payment_strings.dart';
 import '../../data/repositories/booking_repository.dart';
+import '../../data/repositories/facility_repository.dart';
 import '../../data/repositories/split_payment_repository.dart';
 import '../../data/repositories/wallet_repository.dart';
 import '../../models/booking.dart';
@@ -212,6 +214,7 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _voucher = vouchers.where((v) => v.id == picked).firstOrNull);
+    _syncHold();
   }
 
   int get _payAmount {
@@ -293,6 +296,105 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
     );
   }
 
+  /// Như Web: hỏi BE có đơn / kèo trùng giờ không; trùng thì hỏi "Tiếp tục đặt". Lỗi kiểm tra → báo như lỗi đặt sân.
+  /// Trả về true khi được đặt tiếp.
+  Future<bool> _confirmNoConflict({List<String> participantIds = const [], String? voucherId}) async {
+    final hold = widget.hold;
+    if (hold == null) return true;
+    setState(() => _isLoading = true);
+    final ScheduleConflictCheck check;
+    try {
+      check = await AppRepositories.booking.checkScheduleConflicts(
+        slots: hold.slots,
+        participantIds: participantIds,
+        voucherId: voucherId,
+        recurring: widget.recurring != null,
+      );
+    } on BookingException catch (e) {
+      _fail(e.message);
+      return false;
+    }
+    if (!mounted) return false;
+    setState(() => _isLoading = false);
+    if (!check.hasConflict) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(BookingStrings.scheduleConflictTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(check.message),
+              for (final c in check.conflicts)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    BookingStrings.scheduleConflictLine(
+                      c.isLfg,
+                      [c.facilityName, c.courtName].where((s) => s.isNotEmpty).join(' - '),
+                      '${Formatters.slotLabel(c.start, c.end)} ${Formatters.dayMonth(c.start)}',
+                    ),
+                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(BookingStrings.scheduleConflictCancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen, foregroundColor: Colors.white),
+            child: const Text(BookingStrings.scheduleConflictContinue),
+          ),
+        ],
+      ),
+    );
+    return ok == true && mounted;
+  }
+
+  /// Nội dung lượt giữ đã gửi BE (người chia tiền, voucher, gói), tránh gửi lặp.
+  late String _heldKey = _holdKey;
+
+  String get _holdKey => [
+        _paymentTypeIndex == 2 ? _invitees.map((p) => p.id).join(',') : '',
+        _voucherDiscount > 0 ? _voucher?.id ?? '' : '',
+        _isPackage,
+      ].join('|');
+
+  /// Như Web: đổi voucher / người chia tiền thì gửi lại lượt giữ để BE tính lại số tiền và gia hạn ~5 phút.
+  /// Ca đã bị người khác giữ / đặt → báo rồi quay lại chọn ca.
+  Future<void> _syncHold() async {
+    final hold = widget.hold;
+    final key = _holdKey;
+    if (hold == null || key == _heldKey || _isLoading) return;
+    _heldKey = key;
+    try {
+      final renewed = await AppRepositories.facility.renewHold(
+        hold,
+        participantIds: _paymentTypeIndex == 2 ? _invitees.map((p) => p.id).toList() : const [],
+        voucherId: _voucherDiscount > 0 ? _voucher?.id : null,
+        isRecurring: _isPackage,
+      );
+      if (!mounted || renewed.expiresAt == hold.expiresAt) return;
+      setState(() => _secondsRemaining = renewed.secondsRemaining(DateTime.now()));
+    } on FacilityException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+      if (e.message == FacilityStrings.slotHeldByOther || e.message == FacilityStrings.holdExpired) {
+        _timer?.cancel();
+        Navigator.pop(context);
+      }
+    }
+  }
+
   String _formatTimer(int seconds) {
     int minutes = seconds ~/ 60;
     int remainingSeconds = seconds % 60;
@@ -327,6 +429,7 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
       );
       return;
     }
+    if (!await _confirmNoConflict(voucherId: _voucherDiscount > 0 ? _voucher?.id : null)) return;
 
     setState(() => _isLoading = true);
     final recurring = widget.recurring;
@@ -498,6 +601,7 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
           .showSnackBar(const SnackBar(content: Text(SplitPaymentStrings.insufficient), backgroundColor: Colors.red));
       return;
     }
+    if (!await _confirmNoConflict(participantIds: _invitees.map((p) => p.id).toList())) return;
     setState(() => _isLoading = true);
     final List<Booking> bookings;
     try {
@@ -570,6 +674,7 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
       _paymentTypeIndex = index;
       if (dropVoucher) _voucher = null;
     });
+    _syncHold();
     if (dropVoucher) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -814,7 +919,10 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () => setState(() => _paymentTypeIndex = 0),
+                          onTap: () {
+                            setState(() => _paymentTypeIndex = 0);
+                            _syncHold();
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                             decoration: BoxDecoration(
@@ -991,13 +1099,14 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 120), // Spacing for bottom bar
+            const SizedBox(height: 16),
           ],
         ),
       ),
 
-      // Bottom Bar matching screenshot exactly
-      bottomSheet: Container(
+      // Thanh dưới dùng bottomNavigationBar (không phải bottomSheet) để Scaffold chừa chỗ:
+      // nội dung kết thúc ngay trên thanh, không bị đè dù thanh cao bao nhiêu (chữ to, nút 2 dòng).
+      bottomNavigationBar: Container(
         padding: const EdgeInsets.all(16),
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -1221,15 +1330,28 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
 
   List<Widget> _buildInviteSection() => [
         const SizedBox(height: 10),
-        InviteByPhoneField(
-          excludeIds: _invitees.map((p) => p.id).toSet(),
-          onFound: (player) => setState(() => _invitees.add(player)),
-        ),
+        // Như Web: tối đa 8 người (người đặt + 7 bạn).
+        if (_invitees.length < SplitPaymentRules.maxInvitees)
+          InviteByPhoneField(
+            excludeIds: _invitees.map((p) => p.id).toSet(),
+            onFound: (player) {
+              setState(() => _invitees.add(player));
+              _syncHold();
+            },
+          )
+        else
+          const Text(
+            SplitPaymentStrings.inviteLimitReached,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
         for (final p in _invitees)
           InviteeTile(
             name: p.fullName,
             subtitle: p.phoneMasked,
-            onRemove: () => setState(() => _invitees.remove(p)),
+            onRemove: () {
+              setState(() => _invitees.remove(p));
+              _syncHold();
+            },
           ),
         if (_invitees.isNotEmpty) ...[
           const SizedBox(height: 4),

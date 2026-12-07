@@ -35,19 +35,17 @@ class BookingStrings {
   static const String lateCancelNote = 'Dưới 48 giờ trước giờ chơi: hủy sẽ không được hoàn Điểm';
   static const String contributor = 'Bạn góp Điểm trong nhóm';
 
-  /// Luật hoàn khi hủy (BE BookingCancelPolicy), hiện ở chi tiết sân / thanh toán.
-  static const String cancelPolicy = 'Hủy đặt sân: từ 7 ngày trước giờ chơi hoàn 100%, từ 3 ngày hoàn 80%, '
-      'từ 48 giờ hoàn 50%, dưới 48 giờ không hoàn.';
+  /// Luật hoàn khi hủy (theo Web, chốt 04/12/2026), hiện ở thanh toán.
+  static const String cancelPolicy = 'Hủy đặt sân: còn từ 48 giờ trước giờ chơi hoàn 100%, dưới 48 giờ không hoàn.';
 
   // Hủy
   static const String confirmCancelTitle = 'Hủy đặt sân?';
 
-  /// Lời xác nhận hủy theo bậc: [percent] = 100 / 80 / 50 / 0.
+  /// Lời xác nhận hủy: [percent] = 100 (còn từ 48 giờ) / 0.
   static String confirmCancel(int percent, int refund, int lost) => switch (percent) {
-        >= 100 => 'Còn từ 7 ngày trước giờ chơi nên được hoàn 100% (${Formatters.vnd(refund)}).',
+        >= 100 => 'Còn từ 48 giờ trước giờ chơi nên được hoàn 100% (${Formatters.vnd(refund)}).',
         <= 0 => 'Dưới 48 giờ trước giờ chơi nên không được hoàn Điểm (mất ${Formatters.vnd(lost)}).',
-        _ => 'Còn ${percent == 80 ? 'từ 3 đến dưới 7 ngày' : 'từ 48 giờ đến dưới 3 ngày'} trước giờ chơi nên được '
-            'hoàn $percent% (${Formatters.vnd(refund)}), mất ${Formatters.vnd(lost)}.',
+        _ => 'Được hoàn $percent% (${Formatters.vnd(refund)}), mất ${Formatters.vnd(lost)}.',
       };
 
   /// Đơn chia Điểm còn chờ góp: lúc nào hủy cũng hoàn đủ.
@@ -93,6 +91,8 @@ class BookingStrings {
   static String recurringStartFrom(String date) => 'Bắt đầu từ $date';
   static const String recurringWeeksTitle = 'Số tuần (tính từ ngày bắt đầu)';
   static String recurringWeeks(int n) => '$n tuần';
+  static const String recurringNotPackage =
+      'Dưới 4 tuần: các buổi được đặt như đơn thường (không giảm giá gói). Từ 4 tuần liên tiếp mới là gói cố định.';
   static const String recurringFewerWeeks = 'Bớt 1 tuần';
   static const String recurringMoreWeeks = 'Thêm 1 tuần';
   static String recurringCount(int days, int slots, int courts, int weeks, int total) =>
@@ -130,8 +130,7 @@ class BookingStrings {
   static String formulaDiscount(int percent) => 'Voucher giảm $percent%';
   static const String formulaPay = 'Thực tế cần thanh toán';
   static const String recurringCancelRule =
-      'Hủy là hủy cả gói, chỉ khi còn ít nhất 48 giờ trước buổi đầu. Hoàn theo thời gian còn lại tới buổi đầu: '
-      'từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%.';
+      'Hủy là hủy cả gói, chỉ khi còn ít nhất 48 giờ trước buổi đầu; được hoàn 100% các buổi chưa diễn ra.';
   static String packageTitle(int sessions) => 'Gói cố định • $sessions buổi';
   static String packageSummary(int sessions, String weekdayTime) => '$sessions lượt • $weekdayTime hằng tuần';
   static String packagesBooked(int sessions, int packages, int amount) =>
@@ -178,4 +177,15 @@ class BookingStrings {
   static const String useSplitFlow = 'Chia Điểm nhóm dùng luồng chia Điểm riêng.';
   static const String loadError = 'Không tải được lịch đặt. Vui lòng thử lại.';
   static const String retry = 'Thử lại';
+
+  // Kiểm tra trùng giờ trước khi đặt (như Web).
+  static String tooManySlots(int count) =>
+      'Mỗi lần đặt tối đa 24 ca (bạn đang chọn $count ca). Vui lòng bỏ bớt ca hoặc đặt thành nhiều lần.';
+
+  static const String scheduleConflictTitle = 'Trùng khung giờ';
+  static const String scheduleConflictDefault = 'Bạn đã có suất đặt khung giờ này. Bạn có muốn tiếp tục đặt không?';
+  static const String scheduleConflictContinue = 'Tiếp tục đặt';
+  static const String scheduleConflictCancel = 'Hủy';
+  static String scheduleConflictLine(bool isLfg, String place, String time) =>
+      '• ${isLfg ? 'Kèo' : 'Đơn đặt sân'}: $place, $time';
 }

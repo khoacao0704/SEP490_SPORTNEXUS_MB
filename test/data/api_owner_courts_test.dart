@@ -7,7 +7,6 @@ import 'package:test1/data/api/api_client.dart';
 import 'package:test1/data/api/api_owner_repository.dart';
 import 'package:test1/data/api/token_store.dart';
 import 'package:test1/data/repositories/owner_repository.dart';
-import 'package:test1/models/facility_review.dart';
 import 'package:test1/models/owner_complaint.dart';
 import 'package:test1/models/owner_court.dart';
 import 'package:test1/models/owner_promotion.dart';
@@ -239,14 +238,6 @@ void main() {
     expect(server.requests.last.method, 'DELETE');
   });
 
-  test('báo cáo đánh giá: BE chưa có API thì báo "đang chờ hệ thống"', () async {
-    await expectLater(
-      repo.reportReview('r1', ReportReason.spam),
-      throwsA(isA<OwnerException>().having((e) => e.unavailable, 'unavailable', isTrue)),
-    );
-    expect(server.requests, isEmpty);
-  });
-
   test('khiếu nại: đọc số đếm + trạng thái; giải trình và hoàn tiền gửi đúng body', () async {
     server.ok('GET', ApiOwnerRepository.complaintsPath, {
       'items': [
@@ -360,6 +351,40 @@ void main() {
     server.ok('PATCH', ApiOwnerRepository.shopOrderStatusPath('o1'), null);
     await repo.updateShopOrderStatus('o1', ShopOrderStatus.ready);
     expect(server.requests.last.data, {'status': 'READY'});
+
+    // Như Web: hủy kèm lý do (≤ 500) gửi trong thông báo cho khách; lý do trống thì không gửi.
+    await repo.updateShopOrderStatus('o1', ShopOrderStatus.cancelled, reason: '  Hết hàng ');
+    expect(server.requests.last.data, {'status': 'CANCELLED', 'reason': 'Hết hàng'});
+    await repo.updateShopOrderStatus('o1', ShopOrderStatus.cancelled, reason: ' ');
+    expect(server.requests.last.data, {'status': 'CANCELLED'});
+
+    // Sửa sản phẩm gửi expectedStock; BE trả 409 khi tồn kho vừa đổi → OwnerException.conflict.
+    server.routes['PUT ${ApiOwnerRepository.shopProductPath('s1')}'] =
+        (409, {'statusCode': 409, 'message': 'Tồn kho đã thay đổi', 'data': null});
+    await expectLater(
+      repo.updateShopProduct('s1', const ShopProductInput(name: 'Nước', price: 10000, stock: 3, expectedStock: 5)),
+      throwsA(isA<OwnerException>().having((e) => e.conflict, 'conflict', isTrue)),
+    );
+    expect(server.requests.last.data, containsPair('expectedStock', 5));
+  });
+
+  test('thu nhập trong kỳ: GET /wallet/owner/earnings?from&to, khoản trừ luôn dương', () async {
+    server.ok('GET', ApiOwnerRepository.earningsPath, {
+      'pendingBookingAmount': 300000, 'pendingBookings': 2, 'settlementHoldHours': 24,
+      'netIncome': 1500000, 'walkInCashRevenue': 200000, 'platformFees': 75000, 'withdrawn': 500000,
+      'bookingEarnings': 1400000, 'cancellationFeeEarnings': 50000, 'tournamentFeeEarnings': 150000,
+      'prizesPaid': -100000, 'promotionSpending': 0, 'prizeFundsHeld': 0,
+      'byFacility': [
+        {'facilityId': 'f2', 'facilityName': 'B', 'bookingEarnings': 100000, 'cancellationFeeEarnings': 0, 'pendingBookingAmount': 0},
+        {'facilityId': 'f1', 'facilityName': 'A', 'bookingEarnings': 1300000, 'cancellationFeeEarnings': 50000, 'pendingBookingAmount': 300000},
+      ],
+    });
+    final e = await repo.getEarnings(from: DateTime(2026, 11, 5), to: DateTime(2026, 12, 4));
+    expect(server.requests.last.queryParameters, {'from': '2026-11-05', 'to': '2026-12-04'});
+    expect(e.netIncome, 1500000);
+    expect(e.prizesPaid, 100000);
+    expect(e.byFacility.map((f) => f.facilityName), ['A', 'B']);
+    expect(e.byFacility.first.total, 1350000);
   });
 
   test('giờ mở cửa gửi TimeSpan', () async {

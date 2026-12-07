@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/vietnam_cities.dart';
 import '../../core/strings/lfg_strings.dart';
 import '../../data/app_repositories.dart';
+import '../../data/preferred_city.dart';
 import '../../models/court_type.dart';
-import '../../core/utils/formatters.dart';
 import '../../models/lfg_match.dart';
 import '../../models/player_survey.dart' show SkillLevel;
 import '../../models/sport.dart';
@@ -27,7 +27,7 @@ class LfgScreen extends StatefulWidget {
 }
 
 class _LfgScreenState extends State<LfgScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this, initialIndex: widget.initialTab);
+  late final TabController _tabs = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
 
   /// Tăng lên mỗi khi dữ liệu có thể đã đổi (vào/rời/tạo kèo, đổi tab) để các tab tải lại.
   int _revision = 0;
@@ -90,14 +90,21 @@ class _LfgScreenState extends State<LfgScreen> with SingleTickerProviderStateMix
           unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primaryGreen,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-          tabs: const [Tab(text: LfgStrings.tabFeed), Tab(text: LfgStrings.tabMine)],
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const [
+            Tab(text: LfgStrings.tabFeedShort),
+            Tab(text: LfgStrings.tabHosted),
+            Tab(text: LfgStrings.tabJoined),
+          ],
         ),
       ),
       body: TabBarView(
         controller: _tabs,
         children: [
           LfgFeedView(revision: _revision, onChanged: _changed),
-          MyLfgMatchesView(revision: _revision, onChanged: _changed),
+          MyLfgMatchesView(revision: _revision, onChanged: _changed, filter: LfgMineFilter.hosted),
+          MyLfgMatchesView(revision: _revision, onChanged: _changed, filter: LfgMineFilter.joined),
         ],
       ),
     );
@@ -130,7 +137,7 @@ class _LfgFeedViewState extends State<LfgFeedView> {
   LfgFormat? _format;
   CourtType? _courtType;
   SkillLevel? _skill;
-  int? _maxPrice;
+  LfgExtraFilters _extra = const LfgExtraFilters();
 
   /// Đang xem kèo gợi ý theo hồ sơ thể thao (thay cho bảng tin theo bộ lọc).
   bool _showRecommended = false;
@@ -146,6 +153,14 @@ class _LfgFeedViewState extends State<LfgFeedView> {
   @override
   void initState() {
     super.initState();
+    _start();
+  }
+
+  /// Thành phố mặc định theo vị trí trong khảo sát người chơi (không có thì TP.HCM), rồi mới tải bảng tin.
+  Future<void> _start() async {
+    final city = await loadPreferredCity();
+    if (!mounted) return;
+    _city = city.name;
     _load();
   }
 
@@ -176,7 +191,6 @@ class _LfgFeedViewState extends State<LfgFeedView> {
             format: _format,
             courtType: _courtType,
             skillLevel: _skill,
-            maxPricePerPerson: _maxPrice,
           ),
         );
       }
@@ -198,15 +212,15 @@ class _LfgFeedViewState extends State<LfgFeedView> {
   }
 
   Future<void> _pickFilters() async {
-    final picked = await showModalBottomSheet<({SkillLevel? skill, int? maxPrice})>(
+    final picked = await showModalBottomSheet<({SkillLevel? skill, LfgExtraFilters extra})>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _FilterSheet(skill: _skill, maxPrice: _maxPrice),
+      builder: (_) => _FilterSheet(skill: _skill, extra: _extra),
     );
     if (picked == null) return;
     setState(() {
       _skill = picked.skill;
-      _maxPrice = picked.maxPrice;
+      _extra = picked.extra;
       _showRecommended = false;
     });
     _load();
@@ -385,10 +399,11 @@ class _LfgFeedViewState extends State<LfgFeedView> {
     );
   }
 
-  int get _filterCount => (_skill == null ? 0 : 1) + (_maxPrice == null ? 0 : 1);
+  int get _filterCount => (_skill == null ? 0 : 1) + _extra.count;
 
   Widget _buildList() {
-    final count = _showRecommended ? _recommendations.length : _items.length;
+    final items = _items.where(_extra.accepts).toList();
+    final count = _showRecommended ? _recommendations.length : items.length;
     if (_isLoading && count == 0) {
       return const Center(child: CircularProgressIndicator(color: AppColors.primaryGreen));
     }
@@ -431,7 +446,7 @@ class _LfgFeedViewState extends State<LfgFeedView> {
               onClaim: () => _claim(rec.match),
             );
           }
-          final item = _items[index];
+          final item = items[index];
           return LfgMatchCard(
             match: item.match,
             now: now,
@@ -446,14 +461,51 @@ class _LfgFeedViewState extends State<LfgFeedView> {
   }
 }
 
-/// Bộ lọc thêm của bảng tin: trình độ kèo, giá mỗi người tối đa.
+/// Khung giờ lọc bảng tin (chọn nhiều) — như Web.
+enum LfgDayPart {
+  morning(6, 12, LfgStrings.dayMorning),
+  afternoon(12, 17, LfgStrings.dayAfternoon),
+  evening(17, 22, LfgStrings.dayEvening);
+
+  const LfgDayPart(this.fromHour, this.toHour, this.label);
+
+  final int fromHour;
+  final int toHour;
+  final String label;
+
+  bool contains(DateTime t) => t.hour >= fromHour && t.hour < toHour;
+}
+
+/// Bộ lọc phía app của bảng tin như Web: khung giờ, khoảng cách tối đa, Host Fair Play ≥ 90.
+class LfgExtraFilters {
+  final Set<LfgDayPart> dayParts;
+  final int? maxKm;
+  final bool fairPlay90;
+
+  const LfgExtraFilters({this.dayParts = const {}, this.maxKm, this.fairPlay90 = false});
+
+  static const List<int> distances = [3, 5, 10];
+  static const int minHostFairPlay = 90;
+
+  int get count => (dayParts.isEmpty ? 0 : 1) + (maxKm == null ? 0 : 1) + (fairPlay90 ? 1 : 0);
+
+  bool accepts(LfgFeedItem item) {
+    final m = item.match;
+    if (dayParts.isNotEmpty && !dayParts.any((p) => p.contains(m.start))) return false;
+    // Kèo không có khoảng cách (chưa bật vị trí) thì không loại.
+    final km = item.distanceKm;
+    if (maxKm != null && km != null && km > maxKm!) return false;
+    if (fairPlay90 && m.host.fairPlayScore < minHostFairPlay) return false;
+    return true;
+  }
+}
+
+/// Bộ lọc thêm của bảng tin: trình độ, khung giờ, khoảng cách, Host Fair Play ≥ 90.
 class _FilterSheet extends StatefulWidget {
   final SkillLevel? skill;
-  final int? maxPrice;
+  final LfgExtraFilters extra;
 
-  const _FilterSheet({this.skill, this.maxPrice});
-
-  static const List<int?> prices = [null, 50000, 100000, 150000, 200000];
+  const _FilterSheet({this.skill, required this.extra});
 
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
@@ -461,12 +513,16 @@ class _FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<_FilterSheet> {
   late SkillLevel? _skill = widget.skill;
-  late int? _maxPrice = widget.maxPrice;
+  late final Set<LfgDayPart> _dayParts = {...widget.extra.dayParts};
+  late int? _maxKm = widget.extra.maxKm;
+  late bool _fairPlay90 = widget.extra.fairPlay90;
+
+  static const _label = TextStyle(fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -474,7 +530,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             const Text(LfgStrings.filters, style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
-            const Text(LfgStrings.filterSkill, style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text(LfgStrings.filterSkill, style: _label),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -490,30 +546,61 @@ class _FilterSheetState extends State<_FilterSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(LfgStrings.filterMaxPrice, style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text(LfgStrings.filterTime, style: _label),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final p in _FilterSheet.prices)
-                  ChoiceChip(
-                    label: Text(p == null ? LfgStrings.noPriceLimit : Formatters.vnd(p)),
-                    selected: _maxPrice == p,
-                    onSelected: (_) => setState(() => _maxPrice = p),
+                for (final p in LfgDayPart.values)
+                  FilterChip(
+                    label: Text(p.label),
+                    selected: _dayParts.contains(p),
+                    onSelected: (on) => setState(() => on ? _dayParts.add(p) : _dayParts.remove(p)),
                   ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            const Text(LfgStrings.filterDistance, style: _label),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text(LfgStrings.anyDistance),
+                  selected: _maxKm == null,
+                  onSelected: (_) => setState(() => _maxKm = null),
+                ),
+                for (final km in LfgExtraFilters.distances)
+                  ChoiceChip(
+                    label: Text(LfgStrings.withinKm(km)),
+                    selected: _maxKm == km,
+                    onSelected: (_) => setState(() => _maxKm = km),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: AppColors.primaryGreen,
+              title: const Text(LfgStrings.fairPlay90, style: TextStyle(fontSize: 14)),
+              value: _fairPlay90,
+              onChanged: (v) => setState(() => _fairPlay90 = v),
+            ),
+            const SizedBox(height: 12),
             Row(
               children: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context, (skill: null, maxPrice: null)),
+                  onPressed: () => Navigator.pop(context, (skill: null, extra: const LfgExtraFilters())),
                   child: const Text(LfgStrings.clearFilters),
                 ),
                 const Spacer(),
                 ElevatedButton(
-                  onPressed: () => Navigator.pop(context, (skill: _skill, maxPrice: _maxPrice)),
+                  onPressed: () => Navigator.pop(context, (
+                    skill: _skill,
+                    extra: LfgExtraFilters(dayParts: {..._dayParts}, maxKm: _maxKm, fairPlay90: _fairPlay90),
+                  )),
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen, foregroundColor: Colors.white),
                   child: const Text(LfgStrings.applyFilters),
                 ),
@@ -526,11 +613,16 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 }
 
+/// Kèo hiện trong một tab "Kèo của tôi": tất cả, kèo tôi tạo (chủ kèo), kèo tôi tham gia.
+enum LfgMineFilter { all, hosted, joined }
+
 class MyLfgMatchesView extends StatefulWidget {
   final int revision;
   final VoidCallback onChanged;
 
-  const MyLfgMatchesView({super.key, this.revision = 0, required this.onChanged});
+  final LfgMineFilter filter;
+
+  const MyLfgMatchesView({super.key, this.revision = 0, required this.onChanged, this.filter = LfgMineFilter.all});
 
   @override
   State<MyLfgMatchesView> createState() => _MyLfgMatchesViewState();
@@ -560,9 +652,15 @@ class _MyLfgMatchesViewState extends State<MyLfgMatchesView> {
       _error = null;
     });
     try {
-      final items = await AppRepositories.lfg.getMyMatches();
+      final all = await AppRepositories.lfg.getMyMatches();
       final user = await AppRepositories.auth.getCurrentUser();
       if (!mounted) return;
+      bool hosted(LfgMatch m) => m.host.userId == user?.id;
+      final items = switch (widget.filter) {
+        LfgMineFilter.all => all,
+        LfgMineFilter.hosted => all.where(hosted).toList(),
+        LfgMineFilter.joined => all.where((m) => !hosted(m)).toList(),
+      };
       setState(() {
         _items = items;
         _myId = user?.id;
@@ -588,9 +686,17 @@ class _MyLfgMatchesViewState extends State<MyLfgMatchesView> {
     if (_items.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(children: const [
-          SizedBox(height: 60),
-          _Message(icon: Icons.groups_outlined, title: LfgStrings.emptyMine, subtitle: LfgStrings.emptyMineHint),
+        child: ListView(children: [
+          const SizedBox(height: 60),
+          _Message(
+            icon: Icons.groups_outlined,
+            title: switch (widget.filter) {
+              LfgMineFilter.all => LfgStrings.emptyMine,
+              LfgMineFilter.hosted => LfgStrings.emptyHosted,
+              LfgMineFilter.joined => LfgStrings.emptyJoined,
+            },
+            subtitle: LfgStrings.emptyMineHint,
+          ),
         ]),
       );
     }

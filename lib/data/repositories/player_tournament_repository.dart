@@ -9,6 +9,12 @@ abstract class PlayerTournamentRepository {
 
   Future<TournamentPage> search(TournamentSearchQuery query, {int page = 1});
 
+  /// Các giải tổ chức tại cơ sở [facilityId] (khối "Giải tại cơ sở" ở chi tiết sân, như Web).
+  Future<List<TournamentListItem>> getFacilityTournaments(String facilityId);
+
+  /// Giải hợp với người chơi (Trang chủ, như Web: tối đa [limit] giải).
+  Future<List<TournamentRecommendation>> getRecommendedTournaments({int limit = 4});
+
   /// Giải mẹ kèm các bảng con.
   Future<TournamentDetails> getDetails(String tournamentId);
 

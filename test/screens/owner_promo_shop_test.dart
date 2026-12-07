@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test1/core/strings/owner_shop_strings.dart';
-import 'package:test1/core/strings/owner_slot_strings.dart';
 import 'package:test1/core/strings/owner_strings.dart';
 import 'package:test1/data/app_repositories.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
@@ -115,7 +114,7 @@ void main() {
     expect(btn.onPressed, isNull);
   });
 
-  testWidgets('shop: đơn chuyển bước, hủy có xác nhận; thêm sản phẩm', (tester) async {
+  testWidgets('shop: đơn chuyển bước, hủy kèm lý do (như Web); thêm sản phẩm', (tester) async {
     await pump(tester, const OwnerShopScreen(initialFacilityId: 'f-hcm-thientrieu'));
     expect(find.text('${OwnerShopStrings.tabOrders} (1)'), findsOneWidget);
     await tester.tap(find.text('Báo đã chuẩn bị xong'));
@@ -125,7 +124,9 @@ void main() {
 
     await tester.tap(find.text(OwnerShopStrings.cancelOrder).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(OwnerSlotStrings.confirm));
+    expect(find.text(OwnerShopStrings.cancelReasonHint), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Hết hàng');
+    await tester.tap(find.text(OwnerShopStrings.confirmCancel));
     await tester.pumpAndSettle();
     expect(find.text(OwnerShopStrings.orderCancelled), findsOneWidget);
 

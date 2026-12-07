@@ -62,7 +62,6 @@ class WalletStrings {
       'Hệ thống chưa nhận được tiền. Nếu bạn đã chuyển khoản, vui lòng liên hệ hỗ trợ kèm mã giao dịch.';
   static const String done = 'Hoàn tất';
   static const String understood = 'Đã hiểu';
-  static const String onlyVietQr = 'Hiện tại chỉ hỗ trợ nạp Điểm qua VietQR';
   static const String openCheckout = 'Mở trang thanh toán PayOS';
   static const String cannotOpenCheckout = 'Không mở được trang thanh toán. Vui lòng quét mã QR.';
   static const String topUpFailedTitle = 'Nạp Điểm không thành công';

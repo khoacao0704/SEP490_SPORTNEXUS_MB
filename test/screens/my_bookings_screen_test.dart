@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('sân đã đặt: còn 4 ngày hủy được hoàn 80%, báo rõ số mất', (tester) async {
+  testWidgets('sân đã đặt: còn 4 ngày hủy được hoàn 100% (Web)', (tester) async {
     await pump(tester);
     expect(find.text('Sân Cầu Lông Thiên Triều'), findsOneWidget);
     expect(find.text(BookingStrings.lateCancelNote), findsOneWidget); // đặt mẫu còn ~12 giờ
@@ -53,16 +53,16 @@ void main() {
     // Đặt mẫu Thiên Triều (còn 4 ngày) nằm sau Hoa Lư (còn ~12 giờ).
     await tester.tap(find.text(BookingStrings.cancel).last);
     await tester.pumpAndSettle();
-    // 168.000 × 80% = 134.400 được hoàn, mất 33.600; có nhắc trả lại voucher.
+    // Còn từ 48 giờ: hoàn đủ 168.000; có nhắc trả lại voucher.
     expect(
-      find.text(BookingStrings.confirmCancel(80, 134400, 33600) + BookingStrings.voucherReturnedNote),
+      find.text(BookingStrings.confirmCancel(100, 168000, 0) + BookingStrings.voucherReturnedNote),
       findsOneWidget,
     );
 
     await tester.tap(find.widgetWithText(ElevatedButton, BookingStrings.cancel));
     await tester.pumpAndSettle();
-    expect(find.text(BookingStrings.cancelledMessage(134400)), findsOneWidget);
-    expect(find.text(BookingStrings.refunded(134400)), findsOneWidget);
+    expect(find.text(BookingStrings.cancelledMessage(168000)), findsOneWidget);
+    expect(find.text(BookingStrings.refunded(168000)), findsOneWidget);
     expect(find.text(BookingStrings.cancel), findsOneWidget);
   });
 

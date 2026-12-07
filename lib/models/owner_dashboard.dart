@@ -49,6 +49,36 @@ class CourtStat {
       );
 }
 
+/// Một dòng bảng "Lý do hủy sân" (cancellationReasons, như Web): lý do × người hủy.
+class CancelReasonStat {
+  final String reason;
+
+  /// CUSTOMER / OWNER / ADMIN.
+  final String cancelledBy;
+  final int count;
+  final double percent;
+  final int refundedAmount;
+  final int penaltyAmount;
+
+  const CancelReasonStat({
+    required this.reason,
+    required this.cancelledBy,
+    required this.count,
+    this.percent = 0,
+    this.refundedAmount = 0,
+    this.penaltyAmount = 0,
+  });
+
+  factory CancelReasonStat.fromJson(Map<String, dynamic> j) => CancelReasonStat(
+        reason: '${j['reason'] ?? ''}',
+        cancelledBy: '${j['cancelledBy'] ?? ''}'.toUpperCase(),
+        count: _int(j['count']),
+        percent: _dbl(j['percent']) ?? 0,
+        refundedAmount: _int(j['refundedAmount']),
+        penaltyAmount: _int(j['penaltyAmount']),
+      );
+}
+
 /// GET /owner/dashboard?FacilityId&From&To — các trường Web đang đọc.
 class OwnerDashboard {
   final int totalBookings;
@@ -65,6 +95,21 @@ class OwnerDashboard {
   final int reviewCount;
   final double averageRating;
   final int openReports;
+
+  /// Thực nhận về ví trong kỳ (đã trừ phí nền tảng) + chờ quyết toán + phí nền tảng (như Web 27/11).
+  final int walletRevenue;
+  final int pendingSettlement;
+  final int platformFee;
+
+  /// Tiền thuê ca sân giải đã về ví; 0 thì Web ẩn thẻ.
+  final int tournamentRentRevenue;
+
+  /// Shop tại quầy (tiền mặt, không qua ví); `null` thì Web ẩn thẻ.
+  final int? shopRevenue;
+  final int shopOrders;
+
+  /// Bảng "Lý do hủy sân" theo kỳ (như Web 28/11), nhiều nhất trước.
+  final List<CancelReasonStat> cancellationReasons;
 
   /// Giờ (0..23) → số đơn.
   final Map<int, int> bookingsByHour;
@@ -86,6 +131,13 @@ class OwnerDashboard {
     this.reviewCount = 0,
     this.averageRating = 0,
     this.openReports = 0,
+    this.walletRevenue = 0,
+    this.pendingSettlement = 0,
+    this.platformFee = 0,
+    this.tournamentRentRevenue = 0,
+    this.shopRevenue,
+    this.shopOrders = 0,
+    this.cancellationReasons = const [],
     this.bookingsByHour = const {},
     this.revenueByDay = const [],
     this.revenueByCourt = const [],
@@ -118,6 +170,14 @@ class OwnerDashboard {
       reviewCount: _int(j['reviewCount']),
       averageRating: _dbl(j['averageRating']) ?? 0,
       openReports: _int(j['openReports']),
+      walletRevenue: _int(j['walletRevenue']),
+      pendingSettlement: _int(j['pendingSettlement']),
+      platformFee: _int(j['platformFee']),
+      tournamentRentRevenue: _int(j['tournamentRentRevenue']),
+      shopRevenue: j['shopRevenue'] == null ? null : _int(j['shopRevenue']),
+      shopOrders: _int(j['shopOrders']),
+      cancellationReasons: [for (final r in list(j['cancellationReasons'])) CancelReasonStat.fromJson(r)]
+        ..sort((a, b) => b.count.compareTo(a.count)),
       bookingsByHour: {for (final h in list(j['bookingsByHour'])) _int(h['hour']): _int(h['bookings'])},
       revenueByDay: [for (final d in list(j['revenueByDay'])) DayStat.fromJson(d)],
       revenueByCourt: [for (final c in list(j['revenueByCourt'])) CourtStat.fromJson(c)],

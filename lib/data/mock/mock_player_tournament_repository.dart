@@ -70,6 +70,32 @@ class MockPlayerTournamentRepository implements PlayerTournamentRepository {
   }
 
   @override
+  Future<List<TournamentListItem>> getFacilityTournaments(String facilityId) async {
+    await _me();
+    return _parents.map((p) => p.info).where((t) => t.facilityId == facilityId).toList();
+  }
+
+  /// Giả lập: các giải còn mở đăng ký.
+  @override
+  Future<List<TournamentRecommendation>> getRecommendedTournaments({int limit = 4}) async {
+    await _me();
+    return _parents
+        .map((p) => p.info)
+        .where((t) => t.isRegistrationOpen)
+        .take(limit)
+        .map((t) => TournamentRecommendation(
+              tournamentId: t.id,
+              name: t.name,
+              sportName: t.sportName,
+              facilityName: t.facilityName,
+              tier: t.tier,
+              registrationDeadline: t.registrationDeadline,
+              reason: 'Giải đang mở đăng ký, hợp trình độ của bạn.',
+            ))
+        .toList();
+  }
+
+  @override
   Future<TournamentDetails> getDetails(String tournamentId) async {
     await _me();
     return _parent(tournamentId).details;

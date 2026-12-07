@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../core/strings/owner_shop_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
+import '../../data/repositories/owner_repository.dart' show OwnerException;
 import '../../models/facility.dart';
 import '../../models/owner_shop.dart';
 import '../../theme/app_colors.dart';
@@ -120,7 +121,10 @@ class _OwnerShopScreenState extends State<OwnerShopScreen> {
       showOwnerSnack(context, success);
       await after();
     } catch (e) {
-      if (mounted) showOwnerSnack(context, ownerErrorMessage(e), error: true);
+      if (!mounted) return;
+      showOwnerSnack(context, ownerErrorMessage(e), error: true);
+      // Như Web: lỗi (409 / 400, đơn vừa bị khách hủy / đổi) vẫn tải lại để thấy trạng thái mới.
+      await after();
     }
   }
 
@@ -136,6 +140,9 @@ class _OwnerShopScreenState extends State<OwnerShopScreen> {
     );
     if (saved == true && mounted) {
       showOwnerSnack(context, product == null ? OwnerShopStrings.created : OwnerShopStrings.updated);
+      _loadProducts();
+    } else if (saved == false && mounted) {
+      // 409 tồn kho vừa đổi: form đã đóng, tải lại để sửa trên số mới.
       _loadProducts();
     }
   }
@@ -301,12 +308,12 @@ class _OwnerShopScreenState extends State<OwnerShopScreen> {
                 if (o.status.canCancel)
                   TextButton(
                     onPressed: () async {
-                      if (!await confirmOwner(context,
-                          OwnerShopStrings.cancelConfirm(o.quantity, o.productName, o.customerName ?? '—'))) {
-                        return;
-                      }
-                      await _act(() => AppRepositories.owner.updateShopOrderStatus(o.id, ShopOrderStatus.cancelled),
-                          OwnerShopStrings.orderCancelled, _loadOrders);
+                      final reason = await _askCancelReason(context, o);
+                      if (reason == null) return;
+                      await _act(
+                          () => AppRepositories.owner.updateShopOrderStatus(o.id, ShopOrderStatus.cancelled, reason: reason),
+                          OwnerShopStrings.orderCancelled,
+                          _loadOrders);
                     },
                     child: const Text(OwnerShopStrings.cancelOrder),
                   ),
@@ -443,13 +450,16 @@ class _ProductSheetState extends State<_ProductSheet> {
   Future<void> _save() async {
     final price = int.tryParse(_price.text.trim());
     final stock = int.tryParse(_stock.text.trim());
-    final error = _name.text.trim().isEmpty
+    final name = _name.text.trim();
+    final error = name.isEmpty
         ? OwnerShopStrings.errName
-        : (price == null || price < 0)
-            ? OwnerShopStrings.errPrice
-            : (stock == null || stock < 0)
-                ? OwnerShopStrings.errStock
-                : null;
+        : name.length > ShopProductInput.maxName
+            ? OwnerShopStrings.errNameLength
+            : (price == null || price <= 0 || price > ShopProductInput.maxPrice)
+                ? OwnerShopStrings.errPrice
+                : (stock == null || stock < 0 || stock > ShopProductInput.maxStock)
+                    ? OwnerShopStrings.errStock
+                    : null;
     if (error != null) {
       showOwnerSnack(context, error, error: true);
       return;
@@ -461,6 +471,7 @@ class _ProductSheetState extends State<_ProductSheet> {
       stock: stock!,
       imageUrl: _image,
       isActive: _active,
+      expectedStock: widget.product?.stock,
     );
     setState(() => _busy = true);
     try {
@@ -475,6 +486,8 @@ class _ProductSheetState extends State<_ProductSheet> {
       if (mounted) {
         setState(() => _busy = false);
         showOwnerSnack(context, ownerErrorMessage(e), error: true);
+        // 409: tồn kho vừa đổi → đóng form, màn tải lại sản phẩm (như Web).
+        if (e is OwnerException && e.conflict) Navigator.pop(context, false);
       }
     }
   }
@@ -498,7 +511,7 @@ class _ProductSheetState extends State<_ProductSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _name,
-                maxLength: 200,
+                maxLength: ShopProductInput.maxName,
                 decoration: _deco(OwnerShopStrings.fName).copyWith(hintText: OwnerShopStrings.fNameHint),
               ),
               TextField(
@@ -626,4 +639,36 @@ class _ToneText extends StatelessWidget {
         decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(10)),
         child: Text(text, style: TextStyle(color: tone.foreground)),
       );
+}
+
+/// Hủy đơn kèm lý do (tùy chọn, ≤ 500 ký tự) như Web: lý do đi kèm thông báo gửi khách. `null` = giữ đơn.
+Future<String?> _askCancelReason(BuildContext context, ShopOrder o) {
+  final controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(OwnerShopStrings.cancelTitle(o.quantity, o.productName)),
+      content: SingleChildScrollView(
+        child: TextField(
+          controller: controller,
+          maxLength: 500,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: OwnerShopStrings.cancelReason(o.customerName ?? OwnerShopStrings.customerFallback),
+            hintText: OwnerShopStrings.cancelReasonHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text(OwnerShopStrings.keepOrder)),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+          child: const Text(OwnerShopStrings.confirmCancel),
+        ),
+      ],
+    ),
+  );
 }

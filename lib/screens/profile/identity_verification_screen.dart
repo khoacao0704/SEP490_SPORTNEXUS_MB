@@ -16,12 +16,17 @@ import '../../theme/app_colors.dart';
 enum IdentityPhoto {
   idFront(IdentityStrings.idFront, Icons.badge_outlined),
   idBack(IdentityStrings.idBack, Icons.credit_card),
-  selfie(IdentityStrings.selfie, Icons.face_retouching_natural);
+  selfie(IdentityStrings.selfie, Icons.face_retouching_natural),
+  businessLicense(IdentityStrings.businessLicense, Icons.description_outlined, required: false, ownerOnly: true);
 
   final String label;
   final IconData icon;
+  final bool required;
 
-  const IdentityPhoto(this.label, this.icon);
+  /// Chỉ hiện ở hồ sơ chủ sân.
+  final bool ownerOnly;
+
+  const IdentityPhoto(this.label, this.icon, {this.required = true, this.ownerOnly = false});
 }
 
 /// Chọn ảnh cho [photo]: trả đường dẫn file trong máy, `null` khi người dùng bỏ.
@@ -33,7 +38,10 @@ class IdentityVerificationScreen extends StatefulWidget {
   /// Thay bộ chọn ảnh (test). Mặc định: hỏi chụp / thư viện rồi mở image_picker.
   final IdentityPhotoPicker? pickPhoto;
 
-  const IdentityVerificationScreen({super.key, this.pickPhoto});
+  /// Hồ sơ chủ sân (như Web): thêm ô giấy phép kinh doanh, tiêu đề "Xác minh chủ sân".
+  final bool forOwner;
+
+  const IdentityVerificationScreen({super.key, this.pickPhoto, this.forOwner = false});
 
   @override
   State<IdentityVerificationScreen> createState() => _IdentityVerificationScreenState();
@@ -53,7 +61,10 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   DateTime? _dob;
   String? _dobError;
   String? _photoError;
-  final Map<IdentityPhoto, _PhotoSlot> _photos = {for (final p in IdentityPhoto.values) p: _PhotoSlot()};
+  late final Map<IdentityPhoto, _PhotoSlot> _photos = {
+    for (final p in IdentityPhoto.values)
+      if (widget.forOwner || !p.ownerOnly) p: _PhotoSlot(),
+  };
 
   IdentityVerification? _current;
   bool _loading = true;
@@ -196,7 +207,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
   Future<void> _submit() async {
     final formOk = _formKey.currentState!.validate();
     final dobError = _validateDob();
-    final missing = _photos.values.any((s) => s.url == null);
+    final missing = _photos.entries.any((e) => e.key.required && e.value.url == null);
     setState(() {
       _dobError = dobError;
       _photoError = missing ? IdentityStrings.missingPhoto : null;
@@ -213,6 +224,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
         idFrontImageUrl: _photos[IdentityPhoto.idFront]!.url!,
         idBackImageUrl: _photos[IdentityPhoto.idBack]!.url!,
         selfieImageUrl: _photos[IdentityPhoto.selfie]!.url!,
+        businessLicenseUrl: _photos[IdentityPhoto.businessLicense]?.url,
       ));
       if (!mounted) return;
       setState(() {
@@ -247,8 +259,8 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
           backgroundColor: AppColors.white,
           elevation: 0.5,
           iconTheme: const IconThemeData(color: AppColors.textMain),
-          title: const Text(
-            IdentityStrings.title,
+          title: Text(
+            widget.forOwner ? IdentityStrings.ownerTitle : IdentityStrings.title,
             style: TextStyle(color: AppColors.textMain, fontWeight: FontWeight.bold, fontSize: 18),
           ),
         ),
@@ -405,7 +417,7 @@ class _IdentityVerificationScreenState extends State<IdentityVerificationScreen>
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textMain),
           ),
           const SizedBox(height: 8),
-          for (final p in IdentityPhoto.values) _photoRow(p),
+          for (final p in _photos.keys) _photoRow(p),
           if (_photoError != null)
             Text(_photoError!, style: const TextStyle(fontSize: 12, color: Colors.red)),
         ],

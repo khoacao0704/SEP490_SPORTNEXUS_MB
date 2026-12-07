@@ -41,10 +41,21 @@ abstract class FacilityRepository {
   /// Bỏ trống [courtType] thì dùng loại sân rẻ nhất của môn.
   Future<List<TimeSlot>> getTimeSlots(String facilityId, Sport sport, DateTime date, {CourtType? courtType});
 
-  /// Giữ đúng sân con của mỗi khung giờ trong [slots] tối đa 10 phút để thanh toán.
+  /// Giữ đúng sân con của mỗi khung giờ trong [slots] để thanh toán.
   /// Giữ theo kiểu "tất cả hoặc không": chỉ cần 1 khung vừa có người đặt / đã bắt đầu
   /// thì không giữ khung nào và ném [FacilityException] nêu rõ khung đó.
-  Future<SlotHold> holdSlots(List<TimeSlot> slots);
+  /// [reserve]: đặt sân (như Web) — khóa ca trên server ~5 phút (POST /bookings/hold), người khác không đặt được.
+  /// Không [reserve] (tạo kèo LFG): chỉ kiểm tra và đếm giờ trên máy.
+  Future<SlotHold> holdSlots(List<TimeSlot> slots, {bool reserve = false, bool isRecurring = false});
+
+  /// Gửi lại lượt giữ khi đổi voucher / người chia tiền (BE tính lại số người giữ phải trả, gia hạn ~5 phút).
+  /// Lượt giữ không khóa trên server thì trả lại nguyên [hold].
+  Future<SlotHold> renewHold(
+    SlotHold hold, {
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool isRecurring = false,
+  });
 
   /// Nhả toàn bộ chỗ đang giữ của [holdId] (người dùng quay lại hoặc hết giờ).
   Future<void> releaseHold(String holdId);

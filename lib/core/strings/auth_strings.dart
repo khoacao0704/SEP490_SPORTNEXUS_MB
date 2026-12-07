@@ -15,6 +15,13 @@ class AuthStrings {
   static const String registerNow = 'Đăng ký ngay';
   static const String googleLoginFailed = 'Không đăng nhập được bằng Google. Vui lòng thử lại.';
   static const String facebookLoginFailed = 'Không đăng nhập được bằng Facebook. Vui lòng thử lại.';
+  // Lỗi do cấu hình ứng dụng trên Meta for Developers (SDK Facebook báo), không phải do người dùng.
+  static const String facebookKeyHash =
+      'Không đăng nhập được bằng Facebook: bản cài đặt này chưa được đăng ký với Facebook (key hash). '
+      'Vui lòng báo cho đội phát triển.';
+  static const String facebookAppNotLive =
+      'Không đăng nhập được bằng Facebook: ứng dụng đang ở chế độ thử nghiệm, chỉ tài khoản thử nghiệm mới đăng nhập được. '
+      'Vui lòng báo cho đội phát triển.';
   static const String socialComingSoon = 'Đăng nhập bằng mạng xã hội sẽ sớm được hỗ trợ';
   static const String socialLoginFailed = 'Không đăng nhập được. Vui lòng thử lại.';
   static const String socialEmailUnverified =
@@ -23,6 +30,9 @@ class AuthStrings {
   static const String socialSignUpTitle = 'Tạo tài khoản mới?';
   static const String socialSignUpMessage =
       'Email này chưa có tài khoản SportNexus. Tạo tài khoản Người chơi mới bằng thông tin trên?';
+  // Tài khoản Facebook không có email (đăng ký Facebook bằng SĐT).
+  static const String socialSignUpMessageNoEmail =
+      'Tài khoản này chưa liên kết với tài khoản SportNexus nào. Tạo tài khoản Người chơi mới bằng thông tin trên?';
   static const String socialSignUpCreate = 'Tạo tài khoản';
   static const String cancel = 'Hủy';
 
@@ -78,6 +88,8 @@ class AuthStrings {
 
   // Thêm số điện thoại (tài khoản tạo bằng Google / Facebook)
   static const String addPhoneTitle = 'Thêm Số Điện Thoại';
+  static const String addPhoneReminder = 'Vui lòng bổ sung số điện thoại để dùng đầy đủ tính năng.';
+  static const String addPhoneAction = 'Bổ sung';
   static const String addPhoneSubtitle =
       'Tài khoản cần số điện thoại đã xác thực để đặt sân, chia Điểm với bạn bè và lấy lại mật khẩu.';
   static const String logout = 'Đăng xuất';

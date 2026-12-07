@@ -5,19 +5,32 @@ class LfgRules {
   /// Kèo phải đủ người (chốt) trước giờ bắt đầu ít nhất chừng này; quá mốc mà thiếu người thì hủy và hoàn 100%.
   static const Duration fillDeadlineBeforeStart = Duration(hours: 48);
 
-  /// Chủ kèo hủy trước mốc này: mọi người hoàn 100%, chủ kèo −[hostCancelFairPlay] Fair Play. Từ mốc này tới giờ
-  /// chơi vẫn hủy được nhưng là hủy đơn phương (BE 20/11/2026; mốc thật BE trả `hostCancelUntil`).
-  static const Duration hostCancelBeforeStart = Duration(hours: 48);
+  // Rời / hủy kèo THEO WEB (lfgPolicy.js, user chốt 04/12/2026). Số thật luôn theo BE trả.
 
-  /// Hủy đơn phương: chủ kèo mất chừng này % giá sân, chia đều bồi thường cho người đã vào kèo.
-  static const int hostLateCancelLossPercent = 50;
+  /// Bậc hoàn theo thời gian còn lại tới giờ chơi (còn đúng mốc vẫn được bậc cao): áp cho người rời kèo và cho
+  /// tiền sân của chủ kèo khi hủy kèo. Dưới 48 giờ: 0%. Phần người rời không được hoàn chuyển cho chủ kèo.
+  static const List<(Duration, int)> refundTiers = [
+    (Duration(days: 7), 100),
+    (Duration(days: 3), 80),
+    (Duration(hours: 48), 50),
+  ];
 
-  /// Điểm Fair Play chủ kèo bị trừ khi hủy kèo: trước mốc 48h / hủy đơn phương.
+  /// % hoàn khi còn [left] tới giờ chơi.
+  static int refundPercent(Duration left) {
+    for (final (min, percent) in refundTiers) {
+      if (left >= min) return percent;
+    }
+    return 0;
+  }
+
+  /// Không cho rời kèo trong chừng này trước giờ chơi.
+  static const Duration leaveBlockBeforeStart = Duration(hours: 2);
+
+  /// Chủ kèo hủy kèo: bị trừ chừng này Fair Play; người tham gia được hoàn 100% và nhận mã giảm giá [hostCancelVoucherPercent]%.
   static const int hostCancelFairPlay = 10;
-  static const int hostLateCancelFairPlay = 20;
+  static const int hostCancelVoucherPercent = 5;
 
-  /// Rời kèo từ mốc chốt (T−48h, BE LockHours) trở đi = bùng kèo: không hoàn, cọc chuyển cho chủ kèo
-  /// (LFG_FORFEIT) và người rời bị trừ chừng này Fair Play. Trước đây mốc trừ Fair Play là 24h, nay chỉ còn 48h.
+  /// Rời kèo dưới 48 giờ trước giờ chơi: không hoàn (cọc chuyển cho chủ kèo) và bị trừ chừng này Fair Play.
   static const int lateLeaveFairPlay = 10;
 
   /// Chỉ được tạo kèo cho khung giờ bắt đầu trong vòng chừng này kể từ bây giờ.

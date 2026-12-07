@@ -19,7 +19,10 @@ class OwnerException implements Exception {
   /// BE chưa có API này (404 / 405): màn hiện "đang chờ hệ thống cập nhật" thay vì báo lỗi.
   final bool unavailable;
 
-  const OwnerException(this.message, {this.unavailable = false});
+  /// 409: dữ liệu vừa đổi (vd. tồn kho shop khi khách vừa đặt / hủy) → tải lại rồi sửa trên số mới.
+  final bool conflict;
+
+  const OwnerException(this.message, {this.unavailable = false, this.conflict = false});
 
   @override
   String toString() => 'OwnerException: $message';
@@ -63,7 +66,10 @@ abstract class OwnerRepository {
   /// Đổi giá một ca trống (tối thiểu 1.000 Điểm).
   Future<void> setSlotPrice(String slotId, int price);
 
-  /// Quét mã QR vé tại cơ sở: quét là check-in luôn.
+  /// Bước 1 "Kiểm tra" vé (như Web): ảnh + họ tên chủ vé, có check-in được không. Không check-in.
+  Future<ScanPreview> previewQr({required String facilityId, required String qrCode});
+
+  /// Bước 2: check-in vé tại cơ sở.
   Future<ScanResult> scanQr({required String facilityId, required String qrCode});
 
   /// Lý do hủy đơn (dùng chung danh sách với người chơi, như Web).
@@ -180,6 +186,9 @@ abstract class OwnerRepository {
   // ---------------- Doanh thu & phí duy trì ----------------
   // Ví Chủ sân (số dư, giao dịch, đổi Điểm ra tiền) dùng WalletRepository: BE trả ví theo tài khoản đăng nhập.
 
+  /// Thu nhập trong kỳ [from]–[to] (như Web Settlement: GET /wallet/owner/earnings).
+  Future<OwnerEarnings> getEarnings({required DateTime from, required DateTime to});
+
   /// Doanh thu tháng chứa [month]; bỏ trống [facilityId] thì gộp tất cả cơ sở.
   Future<MonthlyRevenue> getMonthlyRevenue(DateTime month, {String? facilityId});
 
@@ -204,8 +213,6 @@ abstract class OwnerRepository {
   /// Xóa phản hồi; đánh giá của khách vẫn giữ.
   Future<void> deleteReviewReply(String reviewId);
 
-  /// Báo cáo đánh giá vi phạm lên Admin (chỉ mobile; BE chưa có API nên báo "đang chờ hệ thống").
-  Future<FacilityReview> reportReview(String reviewId, ReportReason reason, {String note = ''});
 
   // ---------------- Tổng quan ----------------
 
@@ -237,8 +244,8 @@ abstract class OwnerRepository {
   /// Đơn khách đặt tại cơ sở, lọc theo trạng thái.
   Future<List<ShopOrder>> getShopOrders(String facilityId, {ShopOrderStatus? status});
 
-  /// Chuyển đơn sang READY / PICKED_UP / CANCELLED.
-  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status);
+  /// Chuyển đơn sang READY / PICKED_UP / CANCELLED; hủy kèm [reason] (≤ 500, tùy chọn) gửi trong thông báo cho khách.
+  Future<void> updateShopOrderStatus(String orderId, ShopOrderStatus status, {String? reason});
 
   // ---------------- Khiếu nại của khách ----------------
 

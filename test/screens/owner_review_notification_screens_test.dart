@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:test1/models/player_report.dart';
+import 'package:test1/core/strings/report_strings.dart';
+import 'package:test1/data/mock/mock_report_repository.dart';
 import 'package:test1/core/strings/owner_review_strings.dart';
 import 'package:test1/core/strings/owner_slot_strings.dart';
 import 'package:test1/core/strings/owner_strings.dart';
@@ -9,7 +12,6 @@ import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_notification_repository.dart';
 import 'package:test1/data/mock/mock_owner_repository.dart';
 import 'package:test1/models/app_notification.dart';
-import 'package:test1/models/facility_review.dart';
 import 'package:test1/models/owner_complaint.dart';
 import 'package:test1/screens/notification/notifications_screen.dart';
 import 'package:test1/screens/owner/owner_account_screen.dart';
@@ -83,19 +85,25 @@ void main() {
     expect(first.hasReply, isFalse);
   });
 
-  testWidgets('báo cáo đánh giá vi phạm (giữ của mobile)', (tester) async {
+  testWidgets('báo cáo đánh giá như Web: lý do từ BE + mô tả → POST /reports FACILITY_REVIEW', (tester) async {
+    final reports = MockReportRepository(latency: Duration.zero);
+    AppRepositories.report = reports;
     await pump(tester, const OwnerReviewsScreen());
     await tester.tap(find.text(OwnerReviewStrings.report).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(ReportReason.spam.label));
+    expect(find.text(OwnerReviewStrings.reportTitle), findsOneWidget);
+    await tester.tap(find.text(MockReportRepository.reasons[ReportTarget.facilityReview]!.first.title));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(OwnerReviewStrings.sendReport));
+    await tester.enterText(find.byType(TextField).first, 'Khách chưa từng đến sân, đánh giá bịa đặt.');
+    await tester.ensureVisible(find.text(ReportStrings.submitReport));
+    await tester.tap(find.text(ReportStrings.submitReport));
     await tester.pumpAndSettle();
 
-    expect(find.text(OwnerReviewStrings.reportSent), findsOneWidget);
-    expect(find.text(OwnerReviewStrings.reportPending), findsNWidgets(2));
-    final rv = (await AppRepositories.owner.getFacilityReviews()).items.firstWhere((r) => r.id == 'rv-01');
-    expect(rv.report!.reason, ReportReason.spam);
+    expect(find.text(ReportStrings.reviewReportSent), findsOneWidget);
+    expect(find.text(OwnerReviewStrings.reportTitle), findsNothing);
+    final sent = (await tester.runAsync(reports.getMine))!.single;
+    expect(sent.targetType, 'FACILITY_REVIEW');
+    expect(sent.reason, 'FAKE_REVIEW');
   });
 
   testWidgets('khiếu nại: tab có số đếm, mở xử lý, gửi giải trình', (tester) async {
@@ -171,9 +179,8 @@ void main() {
     expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
-  testWidgets('thông báo Chủ sân: chỉ nhóm của Chủ sân, bấm mở đúng màn', (tester) async {
-    OwnerTab? selected;
-    await pump(tester, ownerNotificationsScreen(onSelectTab: (t) => selected = t));
+  testWidgets('thông báo Chủ sân: chỉ nhóm của Chủ sân, bấm chỉ đánh dấu đã đọc (như Web)', (tester) async {
+    await pump(tester, ownerNotificationsScreen());
 
     for (final c in NotificationCategory.ownerCategories) {
       expect(find.text(c.label, skipOffstage: false), findsOneWidget);
@@ -183,13 +190,8 @@ void main() {
 
     await tester.tap(find.text('Đánh giá mới 2 sao'));
     await tester.pumpAndSettle();
-    expect(find.text(OwnerReviewStrings.title), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Có lượt đặt sân mới'));
-    await tester.pumpAndSettle();
-    expect(selected, OwnerTab.schedule);
+    expect(find.text(OwnerReviewStrings.title), findsNothing);
+    expect(find.text('Có lượt đặt sân mới'), findsOneWidget);
   });
 
   testWidgets('màn thông báo người chơi không hiện nhóm của Chủ sân', (tester) async {

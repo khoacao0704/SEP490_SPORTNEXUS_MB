@@ -100,7 +100,8 @@ class ApiAuthRepository implements AuthRepository {
       case LoginStatus.operationInProgress:
         return null;
       case LoginStatus.failed:
-        throw const AuthException(AuthStrings.facebookLoginFailed);
+        debugPrint('Facebook login failed: ${result.message}');
+        throw AuthException(facebookFailureMessage(result.message));
       case LoginStatus.success:
         break;
     }
@@ -109,6 +110,17 @@ class ApiAuthRepository implements AuthRepository {
     _usedFacebook = true;
 
     return exchangeSocialToken('/api/auth/facebook', token, rememberMe: rememberMe, confirmSignUp: confirmSignUp);
+  }
+
+  /// Câu báo lỗi theo lý do SDK Facebook trả về: key hash chưa đăng ký, ứng dụng chưa Live, còn lại báo chung.
+  @visibleForTesting
+  static String facebookFailureMessage(String? sdkMessage) {
+    final m = (sdkMessage ?? '').toLowerCase();
+    if (m.contains('key hash')) return AuthStrings.facebookKeyHash;
+    if (m.contains('development mode') || m.contains('not active') || m.contains('not live') || m.contains('app not set up')) {
+      return AuthStrings.facebookAppNotLive;
+    }
+    return AuthStrings.facebookLoginFailed;
   }
 
   /// Đổi token Google / Facebook lấy phiên của BE. `null` khi người dùng không đồng ý tạo tài khoản mới.
@@ -125,7 +137,7 @@ class ApiAuthRepository implements AuthRepository {
       final avatar = (data['avatarUrl'] as String?)?.trim();
       final info = SocialSignUpInfo(
         fullName: data['fullName'] as String? ?? '',
-        email: data['email'] as String? ?? '',
+        email: AppUser.realEmail(data['email']),
         avatarUrl: avatar == null || avatar.isEmpty ? null : avatar,
       );
       if (!await confirmSignUp(info)) return null;
@@ -162,7 +174,7 @@ class ApiAuthRepository implements AuthRepository {
         id: data['userId'] as String,
         username: username,
         fullName: data['fullName'] as String? ?? username,
-        email: data['email'] as String? ?? '',
+        email: AppUser.realEmail(data['email']),
         phone: data['phone'] as String? ?? '',
         role: UserRole.fromApi(data['role'] as String?),
         isPhoneVerified: data['isPhoneVerified'] as bool? ?? false,
@@ -202,17 +214,15 @@ class ApiAuthRepository implements AuthRepository {
     return _call(() async => _saveProfile(await _api.put('/api/auth/me', body: {'fullName': name})));
   }
 
-  /// PUT /auth/me: field null là giữ nguyên → chỉ gửi phần đổi. Tên đăng nhập trùng: BE 409 kèm câu tiếng Việt.
+  /// PUT /auth/me: field null là giữ nguyên → chỉ gửi phần đổi. Không gửi tên đăng nhập (không cho đổi).
   @override
-  Future<AppUser> updateProfile({required String fullName, required String username, required String bio}) async {
+  Future<AppUser> updateProfile({required String fullName, required String bio}) async {
     final name = fullName.trim();
-    final user = username.trim();
     final about = bio.trim();
-    if (name.isEmpty || user.isEmpty) throw const AuthException(AuthStrings.requiredField);
+    if (name.isEmpty) throw const AuthException(AuthStrings.requiredField);
     final current = await SessionStore.readUser();
     final body = <String, dynamic>{
       if (current == null || name != current.fullName) 'fullName': name,
-      if (current == null || user != current.username) 'username': user,
       if (current == null || about != current.bio) 'bio': about,
     };
     if (body.isEmpty && current != null) return current;

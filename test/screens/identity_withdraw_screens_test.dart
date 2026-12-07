@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    for (var i = 0; i < IdentityPhoto.values.length; i++) {
+    for (var i = 0; i < 3; i++) { // 3 ảnh của Player (giấy phép kinh doanh chỉ có ở Owner)
       await tester.tap(find.text(IdentityStrings.takePhoto).first);
       await tester.pumpAndSettle();
     }

@@ -43,7 +43,8 @@ abstract class LfgRepository {
   /// Trừ cọc từ ví và đưa người dùng vào kèo (cùng một giao dịch phía BE).
   /// Kèo Đội vs Đội: [teamId] là đội của người nhận (phải là đội trưởng); BE giữ tiền của từng thành viên
   /// cả 2 đội cùng lúc (một người thiếu Điểm / bị chặn thì không ai bị giữ).
-  Future<LfgMatch> confirmClaim(String claimId, {String? teamId});
+  /// [side]: phe chọn ở kèo đối kháng cá nhân ("A" / "B"; `null` = để hệ thống tự xếp) — như Web.
+  Future<LfgMatch> confirmClaim(String claimId, {String? teamId, String? side});
 
   Future<void> releaseClaim(String claimId);
 
@@ -120,10 +121,8 @@ abstract class LfgRepository {
   int createCost(int courtPrice, LfgFormat format) =>
       hostPaysCourt ? courtPrice : LfgRules.depositPerSlot(courtPrice, format.totalSlots);
 
-  /// Host hủy kèo (được tới giờ chơi, chưa check-in). Người vào kèo luôn được hoàn 100%.
-  /// Trước [LfgMatch.hostCancelDeadline]: host hoàn đủ giá sân, −10 Fair Play.
-  /// Từ mốc đó (hủy đơn phương): host mất [LfgMatch.hostLateCancelLoss] chia đều bồi thường cho người đã vào,
-  /// −20 Fair Play (chưa ai vào thì hoàn đủ nhưng vẫn −20).
+  /// Host hủy kèo (được tới giờ chơi, chưa check-in) — luật Web: người vào kèo hoàn 100% + mã giảm 5%, host được hoàn
+  /// tiền sân theo bậc [LfgMatch.hostCancelRefundPercent] và bị −10 Fair Play. Số thật theo BE.
   Future<LfgMatch> cancelMatch(String matchId);
 
   /// Chấp nhận lời mời vào kèo: trả phần của mình từ ví, nhận vé.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:test1/core/strings/booking_strings.dart';
 import 'package:test1/core/strings/split_payment_strings.dart';
 import 'package:test1/data/app_repositories.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
@@ -333,6 +334,12 @@ void main() {
     await tester.ensureVisible(confirm);
     await tester.tap(confirm);
     await tester.pump(const Duration(milliseconds: 300));
+    // Đơn mẫu tính theo giờ chạy test có thể trùng ca đã chọn: hộp "Trùng khung giờ" thì đặt tiếp.
+    final goOn = find.text(BookingStrings.scheduleConflictContinue);
+    if (goOn.evaluate().isNotEmpty) {
+      await tester.tap(goOn);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(bookings.createdWith, ['u-a']);
