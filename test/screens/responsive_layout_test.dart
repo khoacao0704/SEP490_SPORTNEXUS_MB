@@ -32,7 +32,6 @@ import 'package:test1/screens/rating/skill_assessment_screen.dart';
 import 'package:test1/screens/review/submit_review_screen.dart';
 import 'package:test1/screens/team/team_detail_screen.dart';
 import 'package:test1/screens/team/team_form_screen.dart';
-import 'package:test1/screens/tournament/tournament_bracket_screen.dart';
 import 'package:test1/screens/tournament/tournament_invitations_screen.dart';
 import 'package:test1/screens/tournament/tournament_match_feedback_screen.dart';
 import 'package:test1/widgets/ai_chat/ai_suggestion_cards.dart';
@@ -241,16 +240,7 @@ void main() {
     await check(tester, 'Chấm điểm', () => SubmitReviewScreen(session: pending));
   });
 
-  testWidgets('Giải đấu: sơ đồ vòng bảng + bảng xếp hạng, lời mời, nhận xét trình độ', (tester) async {
-    await check(
-      tester,
-      'Sơ đồ',
-      () => const TournamentBracketScreen(divisionId: 'd', title: 'Giải Bóng Đá Phong Trào Mùa Đông'),
-      interact: (tester) async {
-        await tester.tap(find.text('Bảng xếp hạng'));
-        await settle(tester);
-      },
-    );
+  testWidgets('Giải đấu: lời mời, nhận xét trình độ', (tester) async {
     await check(tester, 'Lời mời giải', () => const TournamentInvitationsScreen());
     await check(
       tester,

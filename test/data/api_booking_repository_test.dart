@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:test1/core/strings/booking_strings.dart';
 import 'package:test1/core/strings/split_payment_strings.dart';
 import 'package:test1/data/api/api_booking_repository.dart';
 import 'package:test1/data/api/api_client.dart';
@@ -529,6 +530,39 @@ void main() {
       expect(detail.recurringGroupId, 'g-1');
       expect(detail.originalPrice, 100000);
       expect(detail.totalPrice, 90000);
+    });
+  });
+
+  test('kiểm tra trùng giờ trước khi đặt (như Web): body giống lúc đặt, đọc danh sách trùng', () async {
+    server.ok('POST', ApiBookingRepository.scheduleConflictsPath, {
+      'hasConflict': true,
+      'message': '',
+      'conflicts': [
+        {
+          'type': 'LFG',
+          'facilityName': 'Sân ABC',
+          'courtName': 'Sân 1',
+          'startTime': '2030-01-05T06:00:00+07:00',
+          'endTime': '2030-01-05T07:00:00+07:00',
+        },
+      ],
+    });
+    final check = await repo.checkScheduleConflicts(slots: [slot('s1', 6)], participantIds: ['u2']);
+    expect(server.requests.last.data, {
+      'courtSlotIds': ['s1'],
+      'isSplitPayment': true,
+      'participantIds': ['u2'],
+    });
+    expect(check.hasConflict, isTrue);
+    expect(check.message, BookingStrings.scheduleConflictDefault);
+    expect(check.conflicts.single.isLfg, isTrue);
+    expect(check.conflicts.single.facilityName, 'Sân ABC');
+
+    server.ok('POST', ApiBookingRepository.scheduleConflictsPath, {'hasConflict': false, 'conflicts': []});
+    expect((await repo.checkScheduleConflicts(slots: [slot('s1', 6)], voucherId: 'v1')).hasConflict, isFalse);
+    expect(server.requests.last.data, {
+      'courtSlotIds': ['s1'],
+      'voucherId': 'v1',
     });
   });
 }

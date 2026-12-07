@@ -20,11 +20,9 @@ import 'api_facility_repository.dart';
 /// - Kèo tạo trên app ghép lẻ (không chia phe) hoặc Đội vs Đội. Kèo cần duyệt (`requireApproval`): người nhận suất
 ///   ở PENDING, chưa bị giữ Điểm; chủ kèo duyệt (giữ Điểm, vào kèo) / từ chối; chủ kèo loại được người đã vào
 ///   (hoàn 100%, mở lại 1 suất). Chủ kèo sửa được số người cần tìm, trình độ, mô tả, chế độ duyệt (PUT /lfgs/{id}).
-/// - Rời kèo: đã vào kèo thì BE bắt buộc lý do. Trước T−48h hoàn 100%; sau đó vẫn rời được tới giờ chơi nhưng
-///   không hoàn: tiền tạm giữ của người rời chuyển thẳng vào Balance của host (2 giao dịch LFG_FORFEIT) và người rời
-///   bị −10 Fair Play (BE 24/11/2026: chỉ còn một mốc 48h, bỏ mốc 24h). Host không rời được, chỉ hủy kèo
-///   (tới giờ chơi, chưa check-in). Trước `hostCancelUntil` (mặc định T−48h): mọi người + host hoàn 100%,
-///   host −10 Fair Play. Sau đó: host mất 50% giá sân chia đều bồi thường cho người đã vào, −20 Fair Play.
+/// - Rời / hủy kèo theo Web (chốt 04/12/2026): rời kèo phải có lý do; hoàn cọc theo bậc 7 ngày 100% / 3 ngày 80% /
+///   48 giờ 50% (phần còn lại chuyển cho host); dưới 48 giờ không hoàn và −10 Fair Play; không rời trong 2 giờ cuối.
+///   Host không rời, chỉ hủy kèo: người tham gia hoàn 100% + mã giảm 5%, host hoàn tiền sân theo bậc, −10 Fair Play.
 /// - BE đã bỏ vote hủy kèo (/cancel-requests) từ 20/11/2026.
 /// - BE chưa có: giữ chỗ khi Flash Claim (app đếm 10 phút trên máy, vào kèo + trừ Điểm ở bước xác nhận),
 ///   chuyển quyền host, lọc tỉnh/quận cho bảng tin kèo.
@@ -140,6 +138,9 @@ class ApiLfgRepository implements LfgRepository {
     }
     if (query.skillLevel != null) params['skillLevelTag'] = query.skillLevel!.apiValue;
     if (query.maxPricePerPerson != null) params['maxPricePerPerson'] = query.maxPricePerPerson;
+    // Như Web: lọc thể thức Đơn / Đôi gửi số người mỗi phe (SideSize).
+    final format = query.format;
+    if (format != null && format != LfgFormat.teamVsTeam) params['SideSize'] = format.totalSlots ~/ 2;
     final data = await _call(() => _api.get(feedPath, query: params));
     final myId = await _myId();
     return _items(data)
@@ -196,11 +197,11 @@ class ApiLfgRepository implements LfgRepository {
   /// Vào kèo + tạm giữ tiền trong một lần gọi. Hết chỗ / Fair Play thấp / ví không đủ: BE trả câu tiếng Việt.
   /// Kèo cần duyệt (tạo trên Web) thì chưa trừ Điểm, trạng thái chờ chủ kèo duyệt.
   @override
-  Future<LfgMatch> confirmClaim(String claimId, {String? teamId}) async {
+  Future<LfgMatch> confirmClaim(String claimId, {String? teamId, String? side}) async {
     final matchId = _claims[claimId];
     if (matchId == null) throw const LfgException(LfgStrings.claimExpired);
     // Kèo đội: BE tự xếp đội nhận vào phe B, không cần gửi side.
-    await _call(() => _api.post(claimPath(matchId), body: {'challengerTeamId': ?teamId}));
+    await _call(() => _api.post(claimPath(matchId), body: {'challengerTeamId': ?teamId, 'side': ?side}));
     _claims.remove(claimId);
     return getMatch(matchId);
   }
@@ -244,7 +245,9 @@ class ApiLfgRepository implements LfgRepository {
           // Kèo đội: BE tự tính số chỗ (2×sideSize − 1) và giá mỗi người (giá sân ÷ 2×sideSize).
           if (hostTeamId == null) 'slotsNeeded': format.totalSlots - 1,
           if (hostTeamId != null) ...{'hostTeamId': hostTeamId, 'sideSize': sideSize},
-          'requireApproval': requireApproval,
+          // Như Web: kèo vợt gửi số người mỗi phe (Đơn 1, Đôi 2) → người nhận suất chọn được phe A / B.
+          if (hostTeamId == null && format != LfgFormat.teamVsTeam) 'sideSize': format.totalSlots ~/ 2,
+          // Công tắc duyệt chỉ có khi sửa kèo (BE bỏ qua requireApproval lúc tạo) — như Web.
           'skillLevelTag': ?skillLevel?.apiValue,
           if (text.isNotEmpty) 'description': text,
         })) as Map<String, dynamic>;
@@ -253,14 +256,14 @@ class ApiLfgRepository implements LfgRepository {
     return match;
   }
 
-  /// Trước T−48h hoàn 100% số đang tạm giữ, sau đó không hoàn. BE chỉ ghi số tiền trong câu thông báo
+  /// Hoàn theo bậc của Web (dưới 48 giờ: 0). BE chỉ ghi số tiền trong câu thông báo
   /// → tính từ chi tiết trước khi rời. Đang chờ duyệt / được mời thì chưa trả gì.
   @override
   Future<int> leaveMatch(String matchId, {String? reason}) async {
     final match = await getMatch(matchId);
     final note = reason?.trim();
     await _call(() => _api.post(leavePath(matchId), body: {if (note != null && note.isNotEmpty) 'reason': note}));
-    return match.myStatus == null && DateTime.now().isBefore(match.leaveDeadline) ? match.depositPerSlot : 0;
+    return match.myStatus == null ? match.leaveRefund(DateTime.now()) : 0;
   }
 
   /// BE trả mảng chuỗi ("Bận việc đột xuất", …, "Lý do khác"); vẫn đọc được dạng [{code, label, isCustom}].

@@ -32,6 +32,9 @@ class IdentityStrings {
   static const String idFront = 'CCCD mặt trước';
   static const String idBack = 'CCCD mặt sau';
   static const String selfie = 'Ảnh chân dung';
+  // Owner (như Web): thêm ảnh giấy phép kinh doanh, không bắt buộc; cần eKYC được duyệt để tạo cơ sở.
+  static const String businessLicense = 'Giấy phép kinh doanh (nếu có)';
+  static const String ownerTitle = 'Xác minh chủ sân';
   static const String takePhoto = 'Chụp ảnh';
   static const String fromGallery = 'Chọn từ thư viện';
   static const String retake = 'Chụp lại';

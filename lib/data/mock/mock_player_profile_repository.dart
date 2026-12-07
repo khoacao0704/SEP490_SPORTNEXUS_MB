@@ -32,6 +32,19 @@ class MockPlayerProfileRepository implements PlayerProfileRepository {
     return saved;
   }
 
+  @override
+  Future<List<SurveySport>> getMySports() async => (await getSurvey()).sports;
+
+  @override
+  Future<List<SurveySport>> saveMySports(List<SurveySport> sports) async {
+    final id = await _myId();
+    final current = await getSurvey();
+    final saved = current.copyWith(sports: sports);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$keyPrefix$id', jsonEncode(_encode(saved)));
+    return sports;
+  }
+
   static final PlayerSurvey _demo = PlayerSurvey(
     isCompleted: true,
     gender: Gender.male,

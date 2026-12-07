@@ -115,7 +115,10 @@ class _LoginScreenState extends State<LoginScreen> {
             if (info.email.isNotEmpty)
               Text(info.email, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.authSubtle)),
             const SizedBox(height: 12),
-            const Text(AuthStrings.socialSignUpMessage, textAlign: TextAlign.center),
+            Text(
+              info.email.isEmpty ? AuthStrings.socialSignUpMessageNoEmail : AuthStrings.socialSignUpMessage,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
         actions: [
@@ -232,6 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
               AuthPrimaryButton(
                 label: AuthStrings.loginButton,
                 isLoading: _isLoading,
+                trailingIcon: null,
                 onPressed: _canSubmit ? _handleLogin : null,
               ),
               const SizedBox(height: 24),

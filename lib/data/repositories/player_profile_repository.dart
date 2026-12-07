@@ -27,4 +27,10 @@ abstract class PlayerProfileRepository {
 
   /// Lưu (hoàn thành) khảo sát; trả bản đã lưu.
   Future<PlayerSurvey> saveSurvey(PlayerSurvey survey);
+
+  /// Môn và trình độ trong Hồ sơ (như Web: GET /api/auth/me/sports).
+  Future<List<SurveySport>> getMySports();
+
+  /// Ghi đè cả danh sách môn (tối đa [PlayerSurvey.maxSports]); trả danh sách đã lưu.
+  Future<List<SurveySport>> saveMySports(List<SurveySport> sports);
 }

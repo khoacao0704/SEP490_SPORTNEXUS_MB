@@ -620,3 +620,26 @@ extension MyTournamentMatchX on MyTournamentMatch {
     return endedAt == null || now.isBefore(endedAt.add(feedbackWindow));
   }
 }
+
+/// Giải gợi ý ở Trang chủ ("Giải đấu hợp với bạn", GET /recommendations/tournaments — như Web).
+class TournamentRecommendation {
+  final String tournamentId;
+  final String name;
+  final String sportName;
+  final String facilityName;
+  final TournamentTier? tier;
+  final DateTime? registrationDeadline;
+
+  /// Lý do gợi ý (vd. hợp Elo của bạn).
+  final String reason;
+
+  const TournamentRecommendation({
+    required this.tournamentId,
+    required this.name,
+    this.sportName = '',
+    this.facilityName = '',
+    this.tier,
+    this.registrationDeadline,
+    this.reason = '',
+  });
+}

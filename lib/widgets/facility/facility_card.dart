@@ -181,6 +181,20 @@ class FacilityCard extends StatelessWidget {
                               ),
                             ],
                           ),
+                        // Đang lọc theo khung giờ: số ca còn trống trong khung đó (như Web).
+                        if ((result.availableSlotCount ?? 0) > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                            ),
+                            child: Text(
+                              FacilityStrings.freeSlots(result.availableSlotCount!),
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),

@@ -19,8 +19,8 @@ class _ScanLogEntry {
   const _ScanLogEntry({required this.ok, required this.code, required this.message, required this.time});
 }
 
-/// Quét QR check-in (CheckQR của Web): camera hoặc nhập mã / máy quét cầm tay → "Đã đọc được mã vé"
-/// → Xác nhận check-in → kết quả. Kèm danh sách đơn hôm nay để check-in thủ công và nhật ký quét.
+/// Quét QR check-in (CheckQR của Web): camera hoặc nhập mã / máy quét cầm tay → bước 1 "Kiểm tra" (ảnh + họ tên
+/// chủ vé để đối chiếu) → bước 2 "Check-in" → kết quả. Kèm danh sách đơn hôm nay để check-in thủ công và nhật ký quét.
 /// Pop trả về `true` nếu đã check-in được ít nhất một lượt.
 class OwnerScanScreen extends StatefulWidget {
   /// Tắt camera (dùng trong test, nơi không có plugin camera).
@@ -100,46 +100,10 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
 
   Future<bool?> _confirm(String code) => showModalBottomSheet<bool>(
         context: context,
+        isScrollControlled: true,
         backgroundColor: AppColors.white,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  OwnerStrings.scannedTitle,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1D4ED8)),
-                ),
-                const SizedBox(height: 6),
-                Text(code, style: const TextStyle(fontFamily: 'monospace', fontSize: 13, color: AppColors.textSecondary)),
-                const SizedBox(height: 10),
-                Text(OwnerStrings.scannedBody(widget.facilityName), style: const TextStyle(height: 1.4)),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(sheetContext, false),
-                        child: const Text(OwnerStrings.cancelEdit),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.pop(sheetContext, true),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen, foregroundColor: Colors.white),
-                        child: const Text(OwnerStrings.confirmCheckIn),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+        builder: (_) => ScanPreviewSheet(facilityId: widget.facilityId, code: code),
       );
 
   Future<void> _showResult(String code, ScanResult? r, String message) => showDialog<void>(
@@ -261,7 +225,7 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
           title: const Text(OwnerStrings.scanTitle, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           actions: [
             IconButton(tooltip: OwnerStrings.scanLog, icon: const Icon(Icons.history), onPressed: _openLog),
-            if (_camera != null) IconButton(icon: const Icon(Icons.flash_on), onPressed: () => _camera.toggleTorch()),
+            if (_camera != null) IconButton(icon: const Icon(Icons.flash_on), onPressed: () => _camera.toggleTorch().catchError((_) {})),
           ],
         ),
         body: Column(
@@ -352,6 +316,185 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
       ),
     );
   }
+}
+
+/// Bước 1 "Kiểm tra" vé (như Web CheckQR): gọi /checkin/preview, hiện ảnh + họ tên chủ vé để đối chiếu, loại vé,
+/// thông tin vé; chưa check-in được thì hiện lý do. Pop `true` khi bấm "Check-in" (bước 2).
+class ScanPreviewSheet extends StatefulWidget {
+  final String facilityId;
+  final String code;
+
+  const ScanPreviewSheet({super.key, required this.facilityId, required this.code});
+
+  @override
+  State<ScanPreviewSheet> createState() => _ScanPreviewSheetState();
+}
+
+class _ScanPreviewSheetState extends State<ScanPreviewSheet> {
+  ScanPreview? _preview;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await AppRepositories.owner.previewQr(facilityId: widget.facilityId, qrCode: widget.code);
+      if (mounted) setState(() => _preview = p);
+    } catch (e) {
+      if (mounted) setState(() => _error = ownerErrorMessage(e));
+    }
+  }
+
+  List<(String, String)> _rows(ScanPreview p) => [
+        if (p.ticketType == 'TOURNAMENT') ...[
+          if (p.tournamentName != null) (OwnerStrings.rowTournament, p.tournamentName!),
+          if (p.teamName != null) (OwnerStrings.rowTeam, p.teamName!),
+        ] else ...[
+          if (p.facilityName != null) (OwnerStrings.rowFacility, p.facilityName!),
+          if (p.courtName != null) (OwnerStrings.rowCourt, p.courtName!),
+          if (p.start != null)
+            (OwnerStrings.rowPlayTime, '${Formatters.time(p.start!)}${p.end == null ? '' : ' - ${Formatters.time(p.end!)}'}'),
+          if (p.ticketType == 'LFG' && p.side != null) (OwnerStrings.rowSide, p.side!),
+          if (p.ticketType == 'LFG' && p.amountHeld != null) (OwnerStrings.rowHeld, Formatters.vnd(p.amountHeld!)),
+          if (p.ticketType == 'BOOKING' && p.isHost != null)
+            (OwnerStrings.rowRole, p.isHost! ? OwnerStrings.roleBooker : OwnerStrings.roleCompanion),
+        ],
+        if (p.isCheckedIn != null)
+          (OwnerStrings.rowState, p.isCheckedIn! ? OwnerStrings.stateCheckedIn : OwnerStrings.stateNotCheckedIn),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _preview;
+    final name = p?.fullName ?? '';
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              OwnerStrings.previewTitle,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textMain),
+            ),
+            Text(
+              OwnerStrings.scanCode(widget.code),
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            if (p == null && _error == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    CircularProgressIndicator(color: AppColors.primaryGreen),
+                    SizedBox(height: 10),
+                    Text(OwnerStrings.previewChecking, style: TextStyle(color: AppColors.textSecondary)),
+                  ],
+                ),
+              )
+            else if (_error != null)
+              _notice(_error!, error: true)
+            else ...[
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 36,
+                    backgroundColor: AppColors.lightGreen,
+                    backgroundImage: p!.avatarUrl == null ? null : NetworkImage(p.avatarUrl!),
+                    child: p.avatarUrl != null
+                        ? null
+                        : Text(
+                            name.isEmpty ? '?' : name.trim().split(RegExp(r'\s+')).last[0].toUpperCase(),
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.darkGreen),
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.isEmpty ? '—' : name,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textMain),
+                        ),
+                        Text(
+                          OwnerStrings.ticketTypes[p.ticketType] ?? p.ticketType ?? '',
+                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                        ),
+                        const Text(
+                          OwnerStrings.compareFace,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB45309)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              for (final (label, value) in _rows(p))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text(label, style: const TextStyle(color: AppColors.textSecondary))),
+                      Flexible(
+                        child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 10),
+              p.canCheckIn
+                  ? Text(
+                      p.message ?? OwnerStrings.previewValid,
+                      style: const TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.w600),
+                    )
+                  : _notice(p.reason ?? OwnerStrings.previewBlocked),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text(OwnerStrings.closePreview),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: p?.canCheckIn == true ? () => Navigator.pop(context, true) : null,
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryGreen, foregroundColor: Colors.white),
+                    child: const Text(OwnerStrings.checkInButton),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _notice(String text, {bool error = false}) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: error ? const Color(0xFFFEE2E2) : const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: error ? const Color(0xFFFCA5A5) : const Color(0xFFFDE68A)),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(color: error ? const Color(0xFFB91C1C) : const Color(0xFF92400E), fontWeight: FontWeight.w600),
+        ),
+      );
 }
 
 /// Đơn đặt sân hôm nay: tab Chờ check-in (PAID) / Đã check-in (CHECKED_IN), check-in thủ công từng đơn.

@@ -24,7 +24,7 @@ import 'api_client.dart';
 /// - Loại sân: suy từ teamSize (số người mỗi đội) của sân con — bóng đá 5/7/11, bóng rổ 3 (3x3) / 5 (5x5).
 ///   Chưa khai báo teamSize thì là [CourtType.standard]. BE không lọc theo loại sân nên khung giờ lọc trên máy.
 ///   Các chữ tự do (courtType / trong nhà / mặt sân / số người) chỉ để hiển thị ([Facility.courtDetails]).
-/// - BE chưa có: API giữ chỗ (giữ chỗ 10 phút đếm trên máy, xem [holdSlots]).
+/// - Giữ chỗ khi đặt sân: POST/DELETE /api/v1/bookings/hold (~5 phút, như Web); tạo kèo LFG giữ trên máy (xem [holdSlots]).
 class ApiFacilityRepository implements FacilityRepository {
   static const String searchPath = '/api/v1/facilities/search';
   static const String locationsPath = '/api/v1/facilities/locations';
@@ -113,6 +113,12 @@ class ApiFacilityRepository implements FacilityRepository {
     if (query.maxPrice != null) params['maxPrice'] = query.maxPrice;
     if (query.minRating != null) params['minRating'] = query.minRating;
     if (query.amenityIds.isNotEmpty) params['amenityIds'] = query.amenityIds.toList();
+    // Như Web: lọc cơ sở còn ca trống trong ngày + khung giờ (HH:mm); BE trả thêm availableSlotCount.
+    if (query.hasTimeFilter) {
+      params['date'] = _dateParam(query.date ?? DateTime.now());
+      if (query.fromMinutes case final m?) params['fromTime'] = _hhmm(m);
+      if (query.toMinutes case final m?) params['toTime'] = _hhmm(m);
+    }
 
     final sport = query.sport;
     if (sport != null) {
@@ -129,6 +135,7 @@ class ApiFacilityRepository implements FacilityRepository {
           .map((json) => FacilitySearchResult(
                 facility: _facilityFromSearch(json),
                 distanceKm: (json['distanceKm'] as num?)?.toDouble(),
+                availableSlotCount: query.hasTimeFilter ? (json['availableSlotCount'] as num?)?.toInt() : null,
               ))
           .toList(),
       hasMore: items.length == size && page * size < total,
@@ -237,20 +244,29 @@ class ApiFacilityRepository implements FacilityRepository {
     return slots;
   }
 
-  // ---------------- Giữ chỗ: BE chưa có API → giữ trên máy ----------------
+  // ---------------- Giữ chỗ ----------------
 
-  /// Thời gian giữ chỗ để thanh toán (đếm trên máy).
+  static const String holdPath = '/api/v1/bookings/hold';
+
+  /// Thời gian giữ chỗ trên máy khi tạo kèo LFG (không khóa trên server).
   static const Duration holdDuration = Duration(minutes: 10);
+
+  /// Thời gian BE giữ ca khi đặt sân nếu BE không trả heldUntil / holdSeconds.
+  static const Duration serverHoldDuration = Duration(seconds: 300);
 
   /// Lượt giữ trên máy: holdId → các khung đang giữ.
   final Map<String, List<TimeSlot>> _holds = {};
   int _holdCounter = 0;
 
-  /// BE chưa có API giữ chỗ: kiểm tra lại các khung còn trống ngay lúc bấm (một khung lỗi thì không giữ khung nào)
-  /// rồi đếm 10 phút trên máy. Server KHÔNG khóa ca: người khác vẫn đặt được trước khi thanh toán xong,
-  /// khi đó bước đặt sân nhận lỗi "đã có người đặt".
+  /// Các lượt giữ đã khóa trên server (BE giữ theo tài khoản: nhả bằng DELETE /bookings/hold).
+  final Set<String> _serverHolds = {};
+
+  /// Kiểm tra lại các khung còn trống ngay lúc bấm (một khung lỗi thì không giữ khung nào).
+  /// Đặt sân ([reserve], như Web): POST /bookings/hold khóa ca ~5 phút; 409 = ca đã có người giữ / đặt.
+  /// Lỗi khác (vd. ví chưa đủ cho cả đơn) thì vẫn cho sang thanh toán, chỉ đếm giờ trên máy như Web
+  /// (bước đặt sân sẽ báo lỗi thật). Tạo kèo LFG: chỉ đếm [holdDuration] trên máy.
   @override
-  Future<SlotHold> holdSlots(List<TimeSlot> slots) async {
+  Future<SlotHold> holdSlots(List<TimeSlot> slots, {bool reserve = false, bool isRecurring = false}) async {
     if (slots.isEmpty) throw const FacilityException(FacilityStrings.noSlotSelected);
     final now = DateTime.now();
     final unique = {for (final s in slots) s.id: s}.values.toList()..sort((a, b) => a.start.compareTo(b.start));
@@ -282,11 +298,87 @@ class ApiFacilityRepository implements FacilityRepository {
 
     final holdId = 'local-${++_holdCounter}';
     _holds[holdId] = fresh;
-    return SlotHold(holdId: holdId, slots: fresh, expiresAt: now.add(holdDuration));
+    if (!reserve) return SlotHold(holdId: holdId, slots: fresh, expiresAt: now.add(holdDuration));
+    final hold = SlotHold(holdId: holdId, slots: fresh, expiresAt: now.add(serverHoldDuration));
+    try {
+      return await _postHold(hold, isRecurring: isRecurring);
+    } on FacilityException {
+      _holds.remove(holdId);
+      rethrow;
+    } on ApiException {
+      return hold;
+    }
   }
 
   @override
-  Future<void> releaseHold(String holdId) async => _holds.remove(holdId);
+  Future<SlotHold> renewHold(
+    SlotHold hold, {
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool isRecurring = false,
+  }) async {
+    if (!_serverHolds.contains(hold.holdId)) return hold;
+    try {
+      return await _postHold(hold, participantIds: participantIds, voucherId: voucherId, isRecurring: isRecurring);
+    } on ApiException catch (e) {
+      throw FacilityException(e.message);
+    }
+  }
+
+  /// POST /bookings/hold (body giống POST /bookings) → { heldUntil, holdSeconds }. 409 → [FacilityException].
+  Future<SlotHold> _postHold(
+    SlotHold hold, {
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool isRecurring = false,
+  }) async {
+    final Object? data;
+    try {
+      data = await _api.post(holdPath, body: {
+        'courtSlotId': null,
+        'numberOfSlots': 1,
+        'courtSlotIds': [for (final s in hold.slots) s.id],
+        'participantIds': participantIds,
+        'voucherId': voucherId,
+        'isRecurring': isRecurring,
+      });
+    } on ApiException catch (e) {
+      if (e.statusCode == 409) {
+        _serverHolds.remove(hold.holdId);
+        throw const FacilityException(FacilityStrings.slotHeldByOther);
+      }
+      rethrow;
+    }
+    _serverHolds.add(hold.holdId);
+    return SlotHold(holdId: hold.holdId, slots: hold.slots, expiresAt: heldUntil(data, DateTime.now()));
+  }
+
+  /// Hạn giữ BE trả: heldUntil (giờ Việt Nam nếu không ghi múi giờ) hoặc holdSeconds; thiếu cả hai thì
+  /// [serverHoldDuration].
+  static DateTime heldUntil(Object? data, DateTime now) {
+    final map = data is Map ? data : const {};
+    final until = map['heldUntil'];
+    if (until is String) {
+      final hasZone = RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(until);
+      final parsed = DateTime.tryParse(hasZone ? until : '$until+07:00');
+      if (parsed != null) return parsed.toLocal();
+    }
+    final seconds = map['holdSeconds'];
+    if (seconds is num && seconds > 0) return now.add(Duration(seconds: seconds.round()));
+    return now.add(serverHoldDuration);
+  }
+
+  /// Nhả lượt giữ; lượt đã khóa trên server thì gọi DELETE /bookings/hold (lỗi bỏ qua: BE tự nhả sau ~5 phút).
+  @override
+  Future<void> releaseHold(String holdId) async {
+    _holds.remove(holdId);
+    if (!_serverHolds.remove(holdId)) return;
+    try {
+      await _api.delete(holdPath);
+    } on ApiException {
+      // BE tự nhả khi hết hạn.
+    }
+  }
 
   @override
   Future<SlotHold> transferHold(String holdId, {required DateTime until, List<String>? slotIds}) async {
@@ -499,6 +591,9 @@ class ApiFacilityRepository implements FacilityRepository {
   static int _money(Object? value) => value is num ? value.round() : num.tryParse('$value')?.round() ?? 0;
 
   /// Ngày theo lịch VN dạng yyyy-MM-dd.
+  static String _hhmm(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+
   static String _dateParam(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 

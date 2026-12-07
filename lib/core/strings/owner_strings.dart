@@ -6,11 +6,11 @@ class OwnerStrings {
   OwnerStrings._();
 
   // Điều hướng
-  static const String navOverview = 'Tổng Quan';
-  static const String navSchedule = 'Lịch Đặt';
+  static const String navOverview = 'Tổng quan';
+  static const String navSchedule = 'Lịch đặt';
   static const String navScan = 'Quét QR';
-  static const String navFacilities = 'Cơ Sở';
-  static const String navAccount = 'Tài Khoản';
+  static const String navFacilities = 'Cơ sở';
+  static const String navAccount = 'Tài khoản';
 
   // Bộ chọn cơ sở
   static const String allFacilities = 'Tất cả cơ sở';
@@ -280,10 +280,6 @@ class OwnerStrings {
   static const String manualHint = 'Mã QR trên vé của người chơi...';
   static const String lookup = 'Kiểm tra';
   static const String cameraError = 'Không mở được camera. Hãy nhập mã hoặc dùng máy quét cầm tay.';
-  static const String scannedTitle = 'Đã đọc được mã vé';
-  static String scannedBody(String facility) =>
-      'Xác nhận check-in vé này tại $facility? Hệ thống sẽ kiểm tra vé đúng cơ sở, chưa bị hủy và chưa được điểm danh.';
-  static const String confirmCheckIn = 'Xác nhận check-in';
   static const String scanSuccess = 'Check-in thành công';
   static const String scanSuccessDefault = 'Check-in thành công!';
   static const String scanFailed = 'Check-in thất bại';
@@ -296,6 +292,24 @@ class OwnerStrings {
     'TOURNAMENT': 'Vé giải đấu',
   };
   static const String rowTicketType = 'Loại vé';
+  // Bước 1 "Kiểm tra" (như Web)
+  static const String previewTitle = 'Kiểm tra vé';
+  static const String previewChecking = 'Đang kiểm tra vé...';
+  static const String previewValid = 'Vé hợp lệ, bấm Check-in để xác nhận.';
+  static const String previewBlocked = 'Vé này chưa check-in được.';
+  static const String checkInButton = 'Check-in';
+  static const String closePreview = 'Đóng';
+  static const String rowFacility = 'Cơ sở';
+  static const String rowSide = 'Bên';
+  static const String rowHeld = 'Tiền giữ';
+  static const String rowRole = 'Vai trò';
+  static const String roleBooker = 'Người đặt';
+  static const String roleCompanion = 'Người cùng chơi';
+  static const String rowTournament = 'Giải';
+  static const String rowTeam = 'Đội';
+  static const String rowState = 'Trạng thái';
+  static const String stateCheckedIn = 'Đã check-in';
+  static const String stateNotCheckedIn = 'Chưa check-in';
   static const String rowCustomer = 'Khách hàng';
   static const String rowCourt = 'Sân';
   static const String rowPlayTime = 'Giờ chơi';
@@ -314,7 +328,7 @@ class OwnerStrings {
   static String todayCheckedIn(String customer, String court) => 'Đã check-in cho $customer ($court).';
 
   // Tài khoản
-  static const String accountTitle = 'Tài Khoản';
+  static const String accountTitle = 'Tài khoản';
   static const String roleOwner = 'Chủ sân';
   static const String menuRevenue = 'Doanh thu & Ví';
   static const String menuReviews = 'Đánh giá của khách';
@@ -324,4 +338,27 @@ class OwnerStrings {
   static const String menuNotifications = 'Thông báo';
   static const String menuTournaments = 'Giải đấu của tôi';
   static const String menuListingFee = 'Phí duy trì hàng tháng';
+
+  // Hồ sơ Owner (như Web /owner/profile)
+  static String fairPlayChip(int score) => 'Fair Play $score';
+  static const String accountLocked = 'Tài khoản bị khóa';
+  static const String menuVerify = 'Xác minh chủ sân (eKYC)';
+  static const String menuFairPlay = 'Điểm Fair Play & lịch sử';
+  static const String sectionAccount = 'Tài khoản';
+  static const String sectionManage = 'Quản lý';
+  // Nhóm trong menu trái của Chủ sân.
+  static const String drawerBusiness = 'KINH DOANH';
+  static const String drawerCustomers = 'KHÁCH HÀNG';
+  static const String drawerOther = 'KHÁC';
+  // Owner bị Admin khóa (như Web): banner đỏ cố định.
+  static const String lockedBanner =
+      'Tài khoản của bạn đang bị Admin khóa: các cơ sở tạm ngừng nhận đặt sân mới, không tạo được cơ sở / giải đấu mới '
+      'và không rút tiền được. Liên hệ hỗ trợ để được mở khóa.';
+  // Tạo cơ sở cần eKYC chủ sân đã duyệt (như Web).
+  static const String needVerifyTitle = 'Cần xác minh chủ sân';
+  static const String needVerifyMessage =
+      'Bạn cần gửi hồ sơ xác minh chủ sân (eKYC) và được Admin duyệt trước khi tạo cơ sở.';
+  static const String needVerifyPending = 'Hồ sơ xác minh của bạn đang chờ Admin duyệt. Bạn tạo cơ sở được sau khi hồ sơ được duyệt.';
+  static const String goVerify = 'Xác minh ngay';
+  static const String lockedCannotCreate = 'Tài khoản đang bị khóa nên chưa tạo được cơ sở mới.';
 }

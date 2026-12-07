@@ -67,6 +67,7 @@ class SplitPaymentStrings {
   static const String invitedMessage = 'Đã trả phần của bạn và gửi lời mời góp Điểm.';
   static const String playerNotFound = 'Không tìm thấy tài khoản với số điện thoại này.';
   static const String inviteRequired = 'Vui lòng mời ít nhất 1 người.';
+  static const String inviteLimitReached = 'Đã đủ tối đa 8 người (bạn + 7 người).';
   static const String alreadyInvited = 'Người này đã có trong danh sách.';
 
   // Màn chia Điểm của một đơn

@@ -33,6 +33,15 @@ class _FakeProfiles implements PlayerProfileRepository {
     current = survey.copyWith(isCompleted: true);
     return current;
   }
+
+  @override
+  Future<List<SurveySport>> getMySports() async => current.sports;
+
+  @override
+  Future<List<SurveySport>> saveMySports(List<SurveySport> sports) async {
+    current = current.copyWith(sports: sports);
+    return sports;
+  }
 }
 
 const _player = AppUser(id: 'p1', fullName: 'Khoa', email: 'k@x.com', phone: '0978809952', role: UserRole.player);

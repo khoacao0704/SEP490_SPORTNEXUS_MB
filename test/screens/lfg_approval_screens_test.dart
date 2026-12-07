@@ -7,6 +7,7 @@ import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_facility_data.dart';
 import 'package:test1/data/mock/mock_facility_repository.dart';
 import 'package:test1/data/mock/mock_lfg_repository.dart';
+import 'package:test1/data/mock/mock_player_profile_repository.dart';
 import 'package:test1/data/mock/mock_review_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
 import 'package:test1/models/lfg_match.dart';
@@ -33,6 +34,7 @@ void main() {
     AppRepositories.paymentWallet = AppRepositories.bookingWallet = wallet;
     AppRepositories.review = review;
     AppRepositories.lfg = lfg;
+    AppRepositories.playerProfile = MockPlayerProfileRepository();
     AppRepositories.auth = MockAuthRepository(latency: Duration.zero);
     AppRepositories.facility = AppRepositories.lfgFacility = MockFacilityRepository(latency: Duration.zero);
     await MockAuthRepository(latency: Duration.zero).login('player@sportnexus.vn', 'Player@123');
@@ -74,17 +76,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('tạo kèo: có công tắc duyệt người, mặc định tắt, bật thì đổi lời giải thích', (tester) async {
+  testWidgets('tạo kèo: không có công tắc duyệt (như Web, BE bỏ qua khi tạo) — chỉ có khi sửa kèo', (tester) async {
     await pump(tester, const CreateLfgMatchScreen());
     await tester.tap(find.textContaining('Sân Cầu Lông Thiên Triều').first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byType(LfgApprovalSwitch), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text(LfgStrings.approvalOff), findsOneWidget);
-    await tester.ensureVisible(find.byType(LfgApprovalSwitch));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(LfgStrings.approvalTitle));
-    await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.approvalOn), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(LfgStrings.stepNote), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byType(LfgApprovalSwitch), findsNothing);
   });
 
   testWidgets('chủ kèo: duyệt, từ chối người chờ; loại người đã vào (có hỏi xác nhận)', (tester) async {

@@ -135,6 +135,43 @@ class ApiBookingRepository implements BookingRepository {
     return bookings;
   }
 
+  static const String scheduleConflictsPath = '/api/v1/bookings/schedule-conflicts';
+
+  /// POST /bookings/schedule-conflicts, body giống POST /bookings → { hasConflict, message, conflicts[] }.
+  @override
+  Future<ScheduleConflictCheck> checkScheduleConflicts({
+    required List<TimeSlot> slots,
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool recurring = false,
+  }) async {
+    final data = await _call(() => _api.post(scheduleConflictsPath, body: {
+          'courtSlotIds': slots.map((s) => s.id).toList(),
+          if (participantIds.isNotEmpty) ...{'isSplitPayment': true, 'participantIds': participantIds},
+          if (recurring) 'isRecurring': true,
+          'voucherId': ?voucherId,
+        }));
+    final map = data is Map ? data : const {};
+    if (map['hasConflict'] != true) return const ScheduleConflictCheck();
+    final conflicts = [
+      for (final c in (map['conflicts'] as List? ?? const []).whereType<Map>())
+        if (_time(c['startTime']) case final start?)
+          ScheduleConflict(
+            isLfg: '${c['type']}'.toUpperCase() == 'LFG',
+            facilityName: c['facilityName']?.toString() ?? '',
+            courtName: c['courtName']?.toString() ?? '',
+            start: start,
+            end: _time(c['endTime']) ?? start,
+          ),
+    ];
+    return ScheduleConflictCheck(
+      message: map['message']?.toString().trim().isNotEmpty == true
+          ? map['message'].toString()
+          : BookingStrings.scheduleConflictDefault,
+      conflicts: conflicts,
+    );
+  }
+
   /// Gồm đơn mình đặt và đơn mình được mời góp Điểm: sắp diễn ra trước (gần nhất trước), đã qua sau.
   @override
   Future<List<Booking>> getMyBookings() async {

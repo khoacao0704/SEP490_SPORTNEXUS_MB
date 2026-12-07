@@ -25,6 +25,14 @@ class FacilitySearchQuery {
   /// Cơ sở phải có ĐỦ các tiện ích này ([Amenity.id]).
   final Set<String> amenityIds;
 
+  /// Lọc cơ sở còn ca trống trong ngày [date], khung giờ [fromMinutes]–[toMinutes] (phút tính từ 0:00) — như Web.
+  /// `null` = không lọc theo giờ (chỉ cần một trong hai mốc).
+  final DateTime? date;
+  final int? fromMinutes;
+  final int? toMinutes;
+
+  bool get hasTimeFilter => fromMinutes != null || toMinutes != null;
+
   const FacilitySearchQuery({
     required this.city,
     this.district,
@@ -36,6 +44,9 @@ class FacilitySearchQuery {
     this.maxPrice,
     this.minRating,
     this.amenityIds = const {},
+    this.date,
+    this.fromMinutes,
+    this.toMinutes,
   });
 }
 
@@ -45,7 +56,10 @@ class FacilitySearchResult {
   /// Khoảng cách từ vị trí người dùng (km); `null` khi không có GPS.
   final double? distanceKm;
 
-  const FacilitySearchResult({required this.facility, this.distanceKm});
+  /// Số ca còn trống trong khung giờ đang lọc; `null` khi không lọc theo giờ.
+  final int? availableSlotCount;
+
+  const FacilitySearchResult({required this.facility, this.distanceKm, this.availableSlotCount});
 }
 
 /// Một trang kết quả tìm sân; [hasMore] = còn trang sau (kéo xuống cuối danh sách thì tải tiếp).

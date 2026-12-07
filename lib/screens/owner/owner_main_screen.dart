@@ -43,10 +43,21 @@ class _OwnerMainScreenState extends State<OwnerMainScreen> {
   /// Tăng sau mỗi lần đơn / ca thay đổi để các tab tải lại.
   int _revision = 0;
 
+  /// Hồ sơ mới nhất từ /api/auth/me (biết tài khoản có bị Admin khóa không).
+  late AppUser _user = widget.user;
+
   @override
   void initState() {
     super.initState();
     _loadFacilities();
+    _loadUser();
+  }
+
+  Future<void> _loadUser() async {
+    try {
+      final fresh = await AppRepositories.auth.getProfile();
+      if (mounted) setState(() => _user = fresh);
+    } catch (_) {}
   }
 
   Future<void> _loadFacilities() async {
@@ -161,7 +172,7 @@ class _OwnerMainScreenState extends State<OwnerMainScreen> {
 
     final pages = [
       OwnerOverviewScreen(
-        ownerName: widget.user.fullName,
+        ownerName: _user.fullName,
         facilityId: _facilityId,
         revision: _revision,
         facilitySelector: selector,
@@ -169,12 +180,16 @@ class _OwnerMainScreenState extends State<OwnerMainScreen> {
         onOpenSchedule: () => _selectTab(OwnerTab.schedule),
         onOpenScan: () => _onTap(_scanIndex),
         onOpenFacilities: () => _selectTab(OwnerTab.facilities),
-        notificationBell: NotificationBell(screenBuilder: (_) => ownerNotificationsScreen(onSelectTab: _selectTab)),
+        notificationBell: NotificationBell(screenBuilder: (_) => ownerNotificationsScreen()),
       ),
       OwnerScheduleScreen(facilityId: _facilityId, revision: _revision, facilitySelector: selector, onChanged: _bump),
       const SizedBox.shrink(), // Quét QR mở màn riêng
-      OwnerFacilitiesScreen(onChanged: _refreshFacilities),
-      OwnerAccountScreen(user: widget.user, onSelectTab: _selectTab),
+      OwnerFacilitiesScreen(onChanged: _refreshFacilities, locked: !_user.isActive),
+      OwnerAccountScreen(
+        user: _user,
+        onSelectTab: _selectTab,
+        onUserChanged: (u) => setState(() => _user = u),
+      ),
     ];
 
     return Scaffold(
@@ -184,7 +199,12 @@ class _OwnerMainScreenState extends State<OwnerMainScreen> {
         openDrawer: () => _scaffoldKey.currentState?.openDrawer(),
         child: IndexedStack(index: _currentIndex, children: pages),
       ),
-      bottomNavigationBar: Container(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Như Web: Owner bị Admin khóa → banner đỏ cố định.
+          if (!_user.isActive) const OwnerLockedBanner(),
+          Container(
         decoration: const BoxDecoration(
           boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, -2))],
         ),
@@ -228,6 +248,35 @@ class _OwnerMainScreenState extends State<OwnerMainScreen> {
             ),
           ],
         ),
+      ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Banner đỏ khi tài khoản Chủ sân bị Admin khóa (như Web).
+class OwnerLockedBanner extends StatelessWidget {
+  const OwnerLockedBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFFFEE2E2),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline, color: Color(0xFFB91C1C), size: 18),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              OwnerStrings.lockedBanner,
+              style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12, height: 1.35),
+            ),
+          ),
+        ],
       ),
     );
   }

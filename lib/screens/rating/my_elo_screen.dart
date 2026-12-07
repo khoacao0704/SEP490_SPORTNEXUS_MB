@@ -135,9 +135,21 @@ class _MyEloScreenState extends State<MyEloScreen> {
           for (final s in missing)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                title: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                trailing: FilledButton(onPressed: () => _assess(s), child: const Text(RatingStrings.takeAssessment)),
+              // Không dùng ListTile.trailing: nút chữ dài chiếm hết bề ngang dòng (vỡ bố cục cả danh sách).
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FilledButton(
+                        onPressed: () => _assess(s),
+                        child: const Text(RatingStrings.takeAssessment, textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
         ],

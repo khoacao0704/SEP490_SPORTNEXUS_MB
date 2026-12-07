@@ -8,7 +8,11 @@ enum ReportTarget {
   postComment('POST_COMMENT'),
 
   /// Khiếu nại kết quả trận giải (targetObjectId = mã trận), trong 15 phút sau khi có kết quả.
-  match('MATCH');
+  match('MATCH'),
+
+  /// Chủ sân báo cáo đánh giá sai sự thật / xúc phạm (targetObjectId = mã đánh giá), như Web. Admin xác nhận thì
+  /// đánh giá bị ẩn; theo dõi ở mục Khiếu nại.
+  facilityReview('FACILITY_REVIEW');
 
   const ReportTarget(this.apiValue);
 

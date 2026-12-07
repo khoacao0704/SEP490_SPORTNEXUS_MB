@@ -134,6 +134,7 @@ class _ReportFormState extends State<ReportForm> {
           ReportTarget.communityPost => ReportStrings.postReportSent,
           ReportTarget.postComment => ReportStrings.commentReportSent,
           ReportTarget.match => ReportStrings.matchReportSent,
+          ReportTarget.facilityReview => ReportStrings.reviewReportSent,
         }),
         backgroundColor: AppColors.primaryGreen,
       ));

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test1/core/strings/facility_strings.dart';
 import 'package:test1/core/strings/lfg_strings.dart';
 import 'package:test1/data/mock/mock_lfg_repository.dart';
+import 'package:test1/data/mock/mock_player_profile_repository.dart';
 import 'package:test1/data/mock/mock_review_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
 import 'package:test1/data/repositories/facility_repository.dart';
@@ -90,6 +91,7 @@ void main() {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       AppRepositories.facility = _SuspendedFacilityRepository();
+      AppRepositories.playerProfile = MockPlayerProfileRepository();
     });
 
     final facility = MockFacilityData.facilities.firstWhere((f) => f.id == 'f-hcm-thientrieu');

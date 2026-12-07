@@ -6,6 +6,7 @@ import 'package:test1/core/strings/profile_strings.dart';
 import 'package:test1/core/strings/security_strings.dart';
 import 'package:test1/screens/profile/security_screen.dart';
 import 'package:test1/data/app_repositories.dart';
+import 'package:test1/data/mock/mock_player_profile_repository.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_review_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
@@ -23,6 +24,7 @@ void main() {
     AppRepositories.auth = auth;
     AppRepositories.wallet = MockWalletRepository(latency: Duration.zero);
     AppRepositories.review = MockReviewRepository(latency: Duration.zero);
+    AppRepositories.playerProfile = MockPlayerProfileRepository();
     await auth.login('player@sportnexus.vn', 'Player@123');
   });
 

@@ -219,7 +219,7 @@ void main() {
     expect(find.text('Đã hủy đơn. Người đặt được hoàn 100% và nhận voucher 10%.'), findsOneWidget);
   });
 
-  testWidgets('quét QR: nhập mã → xác nhận → check-in thành công, có trong nhật ký và danh sách đã check-in', (tester) async {
+  testWidgets('quét QR 2 bước như Web: Kiểm tra (họ tên chủ vé + đối chiếu ảnh) → Check-in; mã sai báo ngay, không check-in được', (tester) async {
     await pump(
       tester,
       const OwnerScanScreen(
@@ -231,9 +231,11 @@ void main() {
     await tester.enterText(find.byType(TextField), MockOwnerBookingData.ticketCode('OW1001'));
     await tester.tap(find.text(OwnerStrings.lookup));
     await tester.pumpAndSettle();
-    expect(find.text(OwnerStrings.scannedTitle), findsOneWidget);
-    expect(find.text(OwnerStrings.scannedBody('Sân Cầu Lông Thiên Triều')), findsOneWidget);
-    await tester.tap(find.text(OwnerStrings.confirmCheckIn));
+    expect(find.text(OwnerStrings.previewTitle), findsOneWidget);
+    expect(find.text('Nguyễn Minh Anh'), findsOneWidget);
+    expect(find.text(OwnerStrings.compareFace), findsOneWidget);
+    expect(find.text(OwnerStrings.previewValid), findsOneWidget);
+    await tester.tap(find.text(OwnerStrings.checkInButton));
     await tester.pumpAndSettle();
     expect(find.text(OwnerStrings.scanSuccess), findsOneWidget);
     expect(find.text('Nguyễn Minh Anh'), findsOneWidget);
@@ -244,15 +246,25 @@ void main() {
     await tester.enterText(find.byType(TextField), 'MA-LA');
     await tester.tap(find.text(OwnerStrings.lookup));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(OwnerStrings.confirmCheckIn));
+    expect(find.text('Vé không hợp lệ hoặc không thuộc cơ sở này.'), findsOneWidget);
+    expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, OwnerStrings.checkInButton)).onPressed, isNull);
+    await tester.tap(find.text(OwnerStrings.closePreview));
     await tester.pumpAndSettle();
-    expect(find.text(OwnerStrings.scanFailed), findsOneWidget);
-    await tester.tap(find.text(OwnerStrings.scanNext));
+
+    // Vé đã check-in: Kiểm tra lại thì báo lý do, không cho check-in lần nữa.
+    await tester.enterText(find.byType(TextField), MockOwnerBookingData.ticketCode('OW1001'));
+    await tester.tap(find.text(OwnerStrings.lookup));
+    await tester.pumpAndSettle();
+    expect(find.text('Vé đã được check-in.'), findsOneWidget);
+    await tester.tap(find.text(OwnerStrings.closePreview));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip(OwnerStrings.scanLog));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(ListTile), matching: find.textContaining('MA-LA')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(ListTile), matching: find.textContaining(MockOwnerBookingData.ticketCode('OW1001'))),
+      findsOneWidget,
+    );
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
 

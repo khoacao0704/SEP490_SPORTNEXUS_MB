@@ -11,6 +11,7 @@ class OwnerFinanceStrings {
   // Doanh thu & Ví
   static const String title = 'Doanh Thu & Ví';
   static const String walletBalance = 'Số dư ví';
+  static String frozen(String v) => 'Đang tạm giữ: $v';
   static String pendingWithdrawal(int amount) => 'Đang chờ đổi ra tiền ${Formatters.vnd(amount)}';
   static const String withdraw = 'Đổi Điểm ra tiền';
   static const String history = 'Lịch sử giao dịch';
@@ -71,4 +72,28 @@ class OwnerFinanceStrings {
       'Cơ sở ${names.join(', ')} đang tạm ngưng do có khiếu nại chờ Admin xử lý. '
       'Bạn chưa đổi Điểm ra tiền được cho tới khi khiếu nại được giải quyết.';
   static const String close = 'Đóng';
+
+  // Thu nhập trong kỳ (như Web Settlement, GET /wallet/owner/earnings)
+  static String periodDays(int d) => '$d ngày';
+  static const String pendingBooking = 'Tiền đặt sân chờ chuyển';
+  static String pendingBookingSub(int n, int hours) => '$n đơn • chuyển vào ví $hours giờ sau khi hết ca (hạn khiếu nại)';
+  static String netIncome(int d) => 'Thực nhận ($d ngày)';
+  static String walkInCash(String v) => 'Tiền mặt tại quầy (ngoài ví): $v';
+  static String platformFees(int d) => 'Phí nền tảng ($d ngày)';
+  static String withdrawn(String v) => 'Đã rút về ngân hàng: $v';
+  static const String breakdownTitle = 'Chi tiết thu nhập trong kỳ';
+  static const String breakdownSub = 'Các khoản cộng / trừ tạo nên số thực nhận';
+  static const String bookingEarnings = 'Tiền đặt sân đã nhận';
+  static const String bookingEarningsHint = 'Đơn đã chơi xong, đã trừ phí nền tảng và phần hoàn cho khách';
+  static const String cancelFees = 'Phí hủy đơn';
+  static const String tournamentFees = 'Phí tham gia giải đấu';
+  static const String prizesPaid = 'Tiền thưởng giải đã trả';
+  static const String promotionSpending = 'Mua gói đẩy tin';
+  static const String netTotal = 'Thực nhận vào ví';
+  static String prizeFundsHeld(String v) => 'Quỹ thưởng đang giữ cho giải chưa kết thúc: $v';
+  static const String byFacilityTitle = 'Thu nhập theo cơ sở';
+  static const String byFacilitySub = 'Tiền đặt sân + phí hủy đã nhận trong kỳ';
+  static const String noFacilityEarnings = 'Chưa có thu nhập trong kỳ.';
+  static String facilityLine(String booking, String cancel, String pending) =>
+      'Đặt sân $booking • Phí hủy $cancel • Chờ chuyển $pending';
 }

@@ -19,16 +19,10 @@ enum LfgFormat {
 
   bool get isTeam => this == LfgFormat.teamVsTeam;
 
-  /// Bóng đá / bóng rổ chơi theo đội; các môn vợt ghép 2 hoặc 4.
+  /// Như Web: bóng đá / bóng rổ bắt buộc Đội vs Đội; các môn vợt chỉ Đơn 1v1 / Đôi 2v2.
   static List<LfgFormat> forSport(Sport sport) => sport == Sport.football || sport == Sport.basketball
       ? const [LfgFormat.teamVsTeam]
       : const [LfgFormat.singles, LfgFormat.doubles];
-
-  /// Đội vs Đội dùng được cho mọi môn có Đội (môn vợt: đội 2 người đánh đôi).
-  static List<LfgFormat> forSportWithTeams(Sport sport) {
-    final formats = forSport(sport);
-    return formats.contains(teamVsTeam) ? formats : [...formats, teamVsTeam];
-  }
 
   /// Số người mỗi đội chọn được cho kèo Đội vs Đội: theo loại sân của môn (bóng đá 5/7/11, bóng rổ 3/5),
   /// môn vợt là 2 (đánh đôi). BE kiểm tra lại theo thể thức của môn / sân.
@@ -307,31 +301,29 @@ class LfgMatch {
 
   int get depositPerSlot => pricePerPersonOverride ?? LfgRules.depositPerSlot(courtPrice, totalSlots);
 
-  /// Hạn tự rời kèo (hoàn 100%).
+  /// Mốc 48 giờ trước giờ chơi: từ đây rời kèo không được hoàn (cọc chuyển cho chủ kèo) và bị trừ Fair Play.
   DateTime get leaveDeadline => start.subtract(LfgRules.fillDeadlineBeforeStart);
 
-  /// Mốc chủ kèo hủy kèo không bị phạt tiền (mặc định T−48h). Từ mốc này hủy là hủy đơn phương:
-  /// mất [hostLateCancelLoss] (chia đều bồi thường cho người đã vào kèo) và bị trừ nặng Fair Play.
-  DateTime get hostCancelDeadline => hostCancelUntilOverride ?? start.subtract(LfgRules.hostCancelBeforeStart);
-
-  /// Rời lúc [now] là rời sát giờ (từ T−48h): không hoàn, cọc chuyển cho chủ kèo, bị trừ Fair Play.
+  /// Rời lúc [now] là rời sát giờ (dưới 48 giờ): không hoàn, cọc chuyển cho chủ kèo, bị trừ Fair Play.
   bool isLateLeave(DateTime now) => !now.isBefore(leaveDeadline);
+
+  /// Còn rời kèo được không: không cho rời trong 2 giờ trước giờ chơi (Web).
+  bool canLeave(DateTime now) => now.isBefore(start.subtract(LfgRules.leaveBlockBeforeStart));
+
+  /// % cọc được hoàn khi rời lúc [now] (bậc 7 ngày / 3 ngày / 48 giờ của Web).
+  int leaveRefundPercent(DateTime now) => LfgRules.refundPercent(start.difference(now));
+
+  /// Số cọc được hoàn khi rời lúc [now]; phần còn lại chuyển cho chủ kèo.
+  int leaveRefund(DateTime now) => (depositPerSlot * leaveRefundPercent(now) / 100).round();
 
   /// Chủ kèo hủy được tới giờ chơi (BE còn chặn khi đã check-in).
   bool canHostCancel(DateTime now) => now.isBefore(start);
 
-  /// Hủy lúc [now] là hủy đơn phương (từ [hostCancelDeadline] trở đi) → bị phạt giá sân.
-  bool isLateHostCancel(DateTime now) => !now.isBefore(hostCancelDeadline);
+  /// % tiền sân chủ kèo được hoàn khi hủy kèo lúc [now] (cùng bậc với rời kèo). Người tham gia luôn hoàn 100%.
+  int hostCancelRefundPercent(DateTime now) => LfgRules.refundPercent(start.difference(now));
 
-  /// Số người (đội) đã vào kèo, không tính chủ kèo — những người được bồi thường khi chủ kèo hủy đơn phương.
+  /// Số người (đội) đã vào kèo, không tính chủ kèo.
   int get joinerCount => members.where((m) => !m.isHost).length;
-
-  /// Giá sân chủ kèo mất khi hủy đơn phương; chưa có ai vào kèo thì được hoàn đủ (0).
-  int get hostLateCancelLoss =>
-      joinerCount == 0 ? 0 : (courtPrice * LfgRules.hostLateCancelLossPercent / 100).round();
-
-  /// Mỗi người đã vào kèo nhận thêm chừng này bồi thường (ngoài Điểm của họ được hoàn 100%).
-  int get lateCancelCompensationPerJoiner => joinerCount == 0 ? 0 : (hostLateCancelLoss / joinerCount).round();
 
   DateTime get fillDeadline => start.subtract(LfgRules.fillDeadlineBeforeStart);
 

@@ -112,9 +112,9 @@ abstract class AuthRepository {
   /// Đổi họ tên (tên đăng nhập, SĐT, email chưa đổi được).
   Future<AppUser> updateFullName(String fullName);
 
-  /// Sửa họ tên, tên đăng nhập (3–30 ký tự, trùng thì lỗi) và giới thiệu (tối đa 500 ký tự).
+  /// Sửa họ tên và giới thiệu (tối đa 500 ký tự); tên đăng nhập không cho đổi.
   /// Chỉ gửi phần thay đổi so với hồ sơ đang lưu.
-  Future<AppUser> updateProfile({required String fullName, required String username, required String bio});
+  Future<AppUser> updateProfile({required String fullName, required String bio});
 
   /// Tải ảnh JPG / PNG / WEBP tối đa 5MB lên làm ảnh đại diện.
   Future<AppUser> uploadAvatar(String filePath);

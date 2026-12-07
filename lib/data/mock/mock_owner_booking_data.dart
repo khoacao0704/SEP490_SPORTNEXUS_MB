@@ -578,6 +578,27 @@ class MockOwnerBookingData {
     e.booking = e.booking.copyWith(status: 'COMPLETED');
   }
 
+  ScanPreview preview(String facilityId, String code) {
+    final m = RegExp(r'^SPN-BK-(.+)$', caseSensitive: false).firstMatch(code.trim());
+    final b = m == null ? null : _bookings.where((b) => b.booking.id.toUpperCase() == m.group(1)!.toUpperCase()).firstOrNull;
+    if (b == null || b.booking.facilityId != facilityId) {
+      throw const OwnerException('Vé không hợp lệ hoặc không thuộc cơ sở này.');
+    }
+    final booking = b.booking;
+    final ok = booking.status == OwnerBookingStatus.paid;
+    return ScanPreview(
+      canCheckIn: ok,
+      reason: ok ? null : booking.status == OwnerBookingStatus.checkedIn ? 'Vé đã được check-in.' : 'Đơn không ở trạng thái chờ check-in.',
+      ticketType: 'BOOKING',
+      fullName: booking.customerName,
+      courtName: booking.courtName,
+      start: booking.start,
+      end: booking.end,
+      isHost: true,
+      isCheckedIn: booking.status == OwnerBookingStatus.checkedIn,
+    );
+  }
+
   ScanResult scan(String facilityId, String code) {
     final m = RegExp(r'^SPN-BK-(.+)$', caseSensitive: false).firstMatch(code.trim());
     final b = m == null ? null : _bookings.where((b) => b.booking.id.toUpperCase() == m.group(1)!.toUpperCase()).firstOrNull;

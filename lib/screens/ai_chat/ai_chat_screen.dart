@@ -181,7 +181,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
           price: s.price,
           isAvailable: true,
         ),
-      ]);
+      ], reserve: true);
     } on FacilityException catch (e) {
       if (mounted) setState(() => _busyBooking = false);
       _snack(e.message);

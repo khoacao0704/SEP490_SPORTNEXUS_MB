@@ -9,6 +9,12 @@ class LfgStrings {
   static const String title = 'Ghép Trận LFG';
   static const String tabFeed = 'Bảng tin';
   static const String tabMine = 'Kèo của tôi';
+  // 3 tab như Web.
+  static const String tabFeedShort = 'Sàn';
+  static const String tabHosted = 'Kèo tôi tạo';
+  static const String tabJoined = 'Kèo tôi tham gia';
+  static const String emptyHosted = 'Bạn chưa tạo kèo nào';
+  static const String emptyJoined = 'Bạn chưa tham gia kèo nào';
   static const String createButton = 'Tạo Kèo';
   static const String allSports = 'Tất cả';
   // Gợi ý & bộ lọc mới
@@ -20,9 +26,15 @@ class LfgStrings {
   static const String filters = 'Bộ lọc';
   static String filtersCount(int n) => 'Bộ lọc ($n)';
   static const String filterSkill = 'Trình độ kèo';
-  static const String filterMaxPrice = 'Giá mỗi người tối đa';
+  static const String filterTime = 'Khung giờ';
+  static const String dayMorning = 'Sáng (06–12h)';
+  static const String dayAfternoon = 'Chiều (12–17h)';
+  static const String dayEvening = 'Tối (17–22h)';
+  static const String filterDistance = 'Khoảng cách';
+  static const String anyDistance = 'Mọi khoảng cách';
+  static String withinKm(int km) => '< $km km';
+  static const String fairPlay90 = 'Chỉ hiện Host có điểm Fair Play ≥ 90';
   static const String anySkill = 'Mọi trình độ';
-  static const String noPriceLimit = 'Không giới hạn';
   static const String applyFilters = 'ÁP DỤNG';
   static const String clearFilters = 'Xoá bộ lọc';
   static String skillTag(String level) => 'Trình độ: $level';
@@ -93,68 +105,53 @@ class LfgStrings {
             ? 'Host đã trả trước toàn bộ giá sân. Điểm của người vào kèo được tạm giữ; khi check-in hoặc sau giờ chơi, phần đó góp vào giá sân và host được hoàn lại đúng số đó.'
             : 'Điểm được giữ tới khi chủ sân check-out mới chuyển cho chủ sân.',
         'Kèo phải đủ người trước giờ chơi 48 giờ, nếu không sẽ tự hủy và hoàn 100% cho tất cả.',
-        'Trước giờ chơi 48 giờ: ai rời cũng được hoàn 100%, chỗ mở lại cho người khác.'
+        'Rời kèo được hoàn cọc theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%. '
+            'Phần không được hoàn chuyển cho chủ kèo.'
             '${hostCanLeave ? ' Host rời thì quyền host chuyển cho người vào sớm nhất.' : ''}',
-        if (!hostCanLeave) ...[
-          'Host không rời được, chỉ hủy kèo. Hủy trước giờ chơi 48 giờ: mọi người được hoàn 100%, host bị trừ 10 điểm Fair Play.',
-          'Host hủy dưới 48 giờ (hủy đơn phương): mọi người vẫn được hoàn 100%, host bị trừ 50% giá sân để bồi thường '
-              'chia đều cho người đã vào kèo và bị trừ 20 điểm Fair Play.',
-        ],
         if (lateLeave)
-          'Từ 48 giờ trước giờ chơi trở đi bạn vẫn tự rời được nhưng không được hoàn Điểm (Điểm cọc chuyển cho chủ kèo '
-              'để đền bù), chỗ không mở lại và bạn bị trừ 10 điểm Fair Play.'
-        else
-          'Sau 48 giờ trước giờ chơi: không tự rời được nữa.',
+          'Dưới 48 giờ trước giờ chơi: rời kèo không được hoàn Điểm (cọc chuyển cho chủ kèo) và bị trừ 10 điểm Fair Play.',
+        'Không rời kèo được trong 2 giờ trước giờ chơi.',
+        if (!hostCanLeave)
+          'Host không rời được, chỉ hủy kèo: người tham gia được hoàn 100% và nhận mã giảm giá 5%; host được hoàn tiền sân '
+              'theo cùng bậc trên và bị trừ 10 điểm Fair Play.',
         'Vắng mặt hoặc trễ quá 15 phút sẽ mất Điểm và bị trừ 10 điểm Fair Play.',
       ].join('\n');
   static const String leave = 'Rời kèo';
   static const String cancelMatch = 'Hủy kèo';
   static const String confirmCancelTitle = 'Hủy kèo?';
   static const String confirmLeaveTitle = 'Rời kèo?';
-  static String confirmLeaveMessage(int deposit, {bool isHost = false, String? nextHost}) =>
-      'Bạn được hoàn 100% Điểm cọc (${Formatters.vnd(deposit)}) và chỗ của bạn mở lại cho người khác.'
+  /// Rời kèo trước 48 giờ: hoàn [percent]% cọc ([refund]); phần còn lại ([lost]) chuyển cho chủ kèo.
+  static String confirmLeaveMessage(int refund, {int percent = 100, int lost = 0, bool isHost = false, String? nextHost}) =>
+      '${percent >= 100 ? 'Bạn được hoàn 100% Điểm cọc (${Formatters.vnd(refund)})' : 'Bạn được hoàn $percent% Điểm cọc (${Formatters.vnd(refund)}), ${Formatters.vnd(lost)} còn lại chuyển cho chủ kèo'}'
+      ' và chỗ của bạn mở lại cho người khác.'
       '${!isHost ? '' : nextHost == null ? ' Bạn là người cuối cùng nên kèo sẽ bị hủy.' : ' Quyền host sẽ chuyển cho $nextHost.'}';
   static const String keep = 'Không';
   static String leftMessage(int refund) =>
       refund > 0 ? 'Đã rời kèo. ${Formatters.vnd(refund)} đã được hoàn vào Ví điểm.' : 'Đã rời kèo.';
-  // Rời kèo sát giờ (từ 48 giờ trước giờ chơi trở xuống) = bùng kèo: không hoàn, cọc đền bù cho chủ kèo, −10 Fair Play.
+  // Rời kèo dưới 48 giờ trước giờ chơi: không hoàn, cọc chuyển cho chủ kèo, −10 Fair Play.
   static const String lateLeaveTitle = 'Cảnh báo rời kèo sát giờ';
   static const String lateLeaveWarning =
       'Bạn đang rời kèo sát giờ thi đấu. Bạn sẽ KHÔNG ĐƯỢC HOÀN ĐIỂM và bị trừ 10 điểm Fair Play.';
   static String confirmLateLeaveMessage(int paid) =>
-      'Điểm cọc ${Formatters.vnd(paid)} của bạn sẽ chuyển cho chủ kèo để đền bù và chỗ của bạn không mở lại.';
+      'Điểm cọc ${Formatters.vnd(paid)} của bạn sẽ chuyển cho chủ kèo và chỗ của bạn không mở lại.';
   static const String lateLeaveConfirm = 'Vẫn rời kèo';
   static const String lateLeftMessage = 'Đã rời kèo. Điểm cọc đã chuyển cho chủ kèo và bạn bị trừ 10 điểm Fair Play.';
-  static const String lateLeaveNote = 'Kèo đã chốt (dưới 48 giờ trước giờ chơi). Bạn vẫn rời được tới giờ chơi nhưng '
+  static const String lateLeaveNote = 'Dưới 48 giờ trước giờ chơi: bạn vẫn rời được tới 2 giờ trước giờ chơi nhưng '
       'không được hoàn Điểm (chuyển cho chủ kèo) và bị trừ 10 điểm Fair Play.';
   static String lateLeaveFairPlayReason(String sport, String facility) =>
       'Rời kèo $sport • $facility trong 48 giờ trước giờ chơi';
   static const String reasonTitle = 'Lý do';
   static const String reasonHint = 'Nhập lý do';
 
-  static const String leaveTooLate = 'Đã qua hạn tự rời kèo (48 giờ trước giờ chơi).';
-  static String hostCancelMessage(int courtPrice) =>
-      'Mọi người trong kèo được hoàn 100%, giá sân ${Formatters.vnd(courtPrice)} của bạn cũng được hoàn đủ. '
-      'Bạn sẽ bị trừ 10 điểm Fair Play vì hủy kèo.';
-  static const String hostCancelledMessage = 'Đã hủy kèo. Mọi người đã được hoàn Điểm.';
+  static const String leaveTooLate = 'Không rời kèo được trong 2 giờ trước giờ chơi.';
+  static const String hostLateLeave = 'Chủ kèo không rời kèo được trong 48 giờ trước giờ chơi.';
 
-  // Chủ kèo hủy đơn phương (dưới 48h trước giờ chơi)
-  static const String lateCancelTitle = 'Cảnh báo hủy kèo đơn phương';
-  static const String lateCancelWarning = 'Bạn đang hủy kèo đơn phương dưới 48h. Bạn sẽ bị TRỪ 50% GIÁ SÂN để bồi '
-      'thường cho người chơi khác và trừ 20 điểm FairPlay.';
-  static const String lateCancelWarningNoJoiner = 'Bạn đang hủy kèo đơn phương dưới 48h. Kèo chưa có người vào nên '
-      'bạn được hoàn đủ giá sân, nhưng vẫn bị trừ 20 điểm FairPlay.';
-  static const String lateCancelLossLabel = 'Bạn mất';
-  static String lateCancelLossDetail(int courtPrice) => '50% giá sân ${Formatters.vnd(courtPrice)}';
-  static String lateCancelCompensation(int joiners) => 'Bồi thường mỗi người chơi ($joiners người)';
-  static const String lateCancelFairPlayLabel = 'Fair Play';
-  static const String lateCancelFairPlay = '−20 điểm';
-  static const String lateCancelRefundNote = 'Người chơi trong kèo vẫn được hoàn 100% Điểm của họ.';
-  static const String lateCancelConfirm = 'Đồng ý Hủy';
-  static const String lateCancelBack = 'Quay lại';
-  static String lateCancelledMessage(int loss) => loss > 0
-      ? 'Đã hủy kèo. Bạn bị trừ ${Formatters.vnd(loss)} và 20 điểm Fair Play.'
-      : 'Đã hủy kèo. Bạn bị trừ 20 điểm Fair Play.';
+  /// Chủ kèo hủy kèo (luật Web): người tham gia hoàn 100% + mã giảm 5%, host hoàn tiền sân theo bậc, −10 Fair Play.
+  static String hostCancelMessage(int percent, int hostRefund, {required bool hasJoiners}) =>
+      '${hasJoiners ? 'Người tham gia được hoàn 100% và nhận mã giảm giá 5%. ' : ''}'
+      '${percent > 0 ? 'Bạn được hoàn $percent% tiền sân (${Formatters.vnd(hostRefund)}).' : 'Dưới 48 giờ trước giờ chơi nên bạn không được hoàn tiền sân.'}'
+      ' Bạn sẽ bị trừ 10 điểm Fair Play vì hủy kèo.';
+  static const String hostCancelledMessage = 'Đã hủy kèo. Người tham gia đã được hoàn Điểm.';
   static const String withdrawRequest = 'Rút yêu cầu';
   static const String pendingApprovalNote = 'Bạn đã xin vào kèo. Chủ kèo duyệt thì mới trừ Điểm và có vé.';
   static const String withdrawnMessage = 'Đã rút yêu cầu tham gia.';
@@ -162,7 +159,7 @@ class LfgStrings {
   static String acceptInvite(int amount) => 'Chấp nhận • ${Formatters.vnd(amount)}';
   static const String declineInvite = 'Từ chối';
   static const String declinedMessage = 'Đã từ chối lời mời.';
-  static const String tooLateNote = 'Đã qua hạn tự rời kèo (48 giờ trước giờ chơi). '
+  static const String tooLateNote = 'Không rời kèo được nữa (trong 2 giờ trước giờ chơi). '
       'Vắng mặt hoặc trễ quá 15 phút sẽ mất cọc và bị trừ 10 điểm Fair Play.';
   static const String simulateJoin = 'Giả lập có người vào kèo';
 
@@ -302,4 +299,10 @@ class LfgStrings {
   static const String waitingTeam = 'Đang chờ đội nhận kèo';
   static const String sideA = 'Phe A';
   static const String sideB = 'Phe B';
+
+  // Chọn phe khi nhận suất kèo đối kháng cá nhân (như Web).
+  static const String pickSideTitle = 'Chọn phe';
+  static const String sideAuto = 'Để hệ thống tự xếp';
+  static String sideLabel(String side, int taken, int size) => 'Phe $side ($taken/$size người)';
+  static const String sideFull = 'Đã đủ người';
 }

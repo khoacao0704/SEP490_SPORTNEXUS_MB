@@ -53,17 +53,12 @@ class OwnerReviewStrings {
   static const String alreadyReplied = 'Đánh giá này đã có phản hồi.';
   static const String notFound = 'Không tìm thấy đánh giá.';
 
-  // Báo cáo (chỉ mobile)
+  // Báo cáo đánh giá (như Web)
   static const String report = 'Báo cáo';
-  static const String reportTitle = 'Báo cáo đánh giá vi phạm';
-  static const String reportHint = 'Admin sẽ xem xét và quyết định ẩn hay giữ đánh giá. Bạn không thể tự xóa đánh giá.';
-  static const String reportNote = 'Ghi chú thêm cho Admin (không bắt buộc)';
-  static const String sendReport = 'Gửi báo cáo';
-  static const String reportSent = 'Đã gửi báo cáo cho Admin.';
-  static const String alreadyReported = 'Đánh giá này đã được báo cáo.';
+  static const String reportTitle = 'Báo cáo đánh giá';
+  static String reportSubject(String user, String facility) => 'Đánh giá của ${user.isEmpty ? 'khách' : user} • $facility';
   static const String reportPending = 'Đã báo cáo • chờ Admin xem xét';
   static const String reportKept = 'Admin đã xem xét và giữ lại đánh giá';
-  static const String reportUnavailable = 'Báo cáo đánh giá đang chờ hệ thống cập nhật, bạn thử lại sau.';
 }
 
 /// Chuỗi hiển thị cho mục Khiếu nại của Chủ sân (theo Web: OwnerReports.jsx).
@@ -71,6 +66,10 @@ class OwnerComplaintStrings {
   OwnerComplaintStrings._();
 
   static const String title = 'Khiếu nại của khách';
+  // Hạn giải trình 48 giờ (như Web)
+  static String hoursLeft(int h) => 'Còn $h giờ để phản hồi';
+  static const String overdue = 'Quá hạn phản hồi';
+  static String deadlineNote(String at) => 'Hạn phản hồi: $at. Quá hạn cơ sở sẽ bị tạm ngưng nhận đặt sân và rút tiền.';
   static const String subtitle = 'Giải trình với Admin hoặc chủ động hoàn tiền cho các khiếu nại tại cơ sở của bạn.';
   static const String searchHint = 'Tìm theo tên khách, lý do…';
   static const String search = 'Tìm';

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test1/core/strings/match_strings.dart';
 import 'package:test1/core/strings/organizer_strings.dart';
+import 'package:test1/core/strings/owner_strings.dart';
 import 'package:test1/core/strings/player_tournament_strings.dart';
 import 'package:test1/data/api/api_client.dart';
 import 'package:test1/data/api/api_host_tournament_repository.dart';
@@ -24,6 +25,8 @@ import 'package:test1/models/match_scoring.dart';
 import 'package:test1/models/organized_tournament.dart';
 import 'package:test1/models/owner_court.dart';
 import 'package:test1/screens/owner/owner_main_screen.dart';
+import 'package:test1/screens/owner/owner_reviews_screen.dart';
+import 'package:test1/widgets/owner/owner_shell.dart';
 import 'package:test1/screens/owner/owner_tournament_hub_screen.dart';
 import 'package:test1/screens/tournament/match_score_screen.dart';
 import 'package:test1/screens/tournament/organized_tournament_screen.dart';
@@ -250,7 +253,7 @@ void main() {
       expect(find.text(MatchStrings.checkedInCount(2, 3)), findsOneWidget);
     });
 
-    testWidgets('Chủ sân: menu trái → Giải đấu, 2 tab; tạo giải tại cơ sở đang quản lý', (tester) async {
+    testWidgets('Chủ sân: menu trái → Giải đấu, 2 tab; không có nút tạo giải', (tester) async {
       final auth = MockAuthRepository(latency: Duration.zero);
       AppRepositories.auth = auth;
       AppRepositories.owner = _Owner();
@@ -263,18 +266,51 @@ void main() {
       expect(find.byType(OwnerTournamentHubScreen), findsOneWidget);
       expect(find.text(OrganizerStrings.ownerMine), findsOneWidget);
       expect(find.text(OrganizerStrings.ownerAtFacility), findsOneWidget);
-      final create = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, OrganizerStrings.createNew));
-      expect(create.onPressed, isNotNull); // chủ sân không xét Fair Play / CCCD
-      await tester.tap(find.text(OrganizerStrings.createNew));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.contract), findsNothing); // không có ô hợp đồng
-      expect(find.text(OrganizerStrings.change), findsNothing); // cơ sở cố định
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      expect(find.text(OrganizerStrings.createNew), findsNothing); // mobile không tạo giải
+      expect(find.text(OrganizerStrings.createOnWeb), findsOneWidget);
       await tester.tap(find.text(OrganizerStrings.ownerAtFacility));
       await tester.pumpAndSettle();
       expect(find.text('Giải Phong trào CLB Bạn'), findsOneWidget);
-      expect(find.text(OrganizerStrings.createNew), findsNothing); // tab giải tại sân không có nút tạo
+      expect(find.text(OrganizerStrings.createOnWeb), findsNothing); // tab giải tại sân không có dòng nhắc web
+    });
+
+    testWidgets('Chủ sân: menu trái có Quảng bá, Shop, Đánh giá, Khiếu nại, Giải đấu; bấm mở đúng màn', (tester) async {
+      final auth = MockAuthRepository(latency: Duration.zero);
+      AppRepositories.auth = auth;
+      AppRepositories.owner = _Owner();
+      final owner = await auth.login('owner@sportnexus.vn', 'Owner@123');
+      await pump(tester, OwnerMainScreen(user: owner));
+      await tester.tap(find.byIcon(Icons.menu).first);
+      await tester.pumpAndSettle();
+      final drawer = find.byType(Drawer);
+      for (final label in [
+        OwnerStrings.menuPromotions,
+        OwnerStrings.menuShop,
+        OwnerStrings.menuReviews,
+        OwnerStrings.menuComplaints,
+        OrganizerStrings.ownerTitle,
+      ]) {
+        expect(find.descendant(of: drawer, matching: find.text(label)), findsOneWidget);
+      }
+      expect(find.descendant(of: drawer, matching: find.text(OwnerStrings.menuRevenue)), findsNothing);
+      expect(find.descendant(of: drawer, matching: find.text(OwnerStrings.menuNotifications)), findsNothing);
+      await tester.tap(find.descendant(of: drawer, matching: find.text(OwnerStrings.menuReviews)));
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnerReviewsScreen), findsOneWidget);
+      expect(find.byType(Drawer), findsNothing);
+    });
+
+    testWidgets('Menu trái Chủ sân không tràn chữ ở mọi cỡ màn', (tester) async {
+      final key = GlobalKey<ScaffoldState>();
+      await expectNoOverflow(
+        tester,
+        'OwnerDrawer',
+        () => Scaffold(key: key, drawer: OwnerDrawer(onOpenTournaments: () {}), body: const SizedBox()),
+        interact: (tester) async {
+          key.currentState!.openDrawer();
+          await tester.pumpAndSettle();
+        },
+      );
     });
 
     testWidgets('Chủ sân xem giải người khác tại sân: chỉ xem + giữ / trả ca, không quản lý', (tester) async {

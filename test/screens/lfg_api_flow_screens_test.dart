@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test1/core/strings/lfg_strings.dart';
-import 'package:test1/core/utils/formatters.dart';
 import 'package:test1/data/app_repositories.dart';
 import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_lfg_repository.dart';
@@ -140,7 +139,7 @@ void main() {
     expect(find.text(LfgStrings.leave), findsNothing);
     await tester.tap(find.text(LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.hostCancelMessage(200000)), findsOneWidget);
+    expect(find.text(LfgStrings.hostCancelMessage(80, 160000, hasJoiners: false)), findsOneWidget); // còn 4 ngày: 80%
     await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
 
@@ -149,44 +148,27 @@ void main() {
     expect(find.text(LfgStrings.statusCancelled), findsOneWidget);
   });
 
-  testWidgets('host hủy dưới 48h: cảnh báo gắt số tiền bị trừ, bồi thường mỗi người, −20 Fair Play', (tester) async {
-    // Ví dụ BE: tiền sân 150.000đ, 2 người đã vào → host mất 75.000đ, mỗi người nhận 37.500đ.
+  testWidgets('host hủy dưới 48h (luật Web): không được hoàn tiền sân, −10 Fair Play; bấm Không thì không hủy',
+      (tester) async {
     lfg.current = _BeLikeLfg.build(hostIsMe: true, startsIn: const Duration(hours: 20), courtPrice: 150000, otherJoiners: 2);
     await pump(tester);
 
     await tester.tap(find.text(LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.lateCancelTitle), findsOneWidget);
-    expect(find.text(LfgStrings.lateCancelWarning), findsOneWidget);
-    expect(find.text('−${Formatters.vnd(75000)}'), findsOneWidget);
-    expect(find.text(Formatters.vnd(37500)), findsOneWidget);
-    expect(find.text(LfgStrings.lateCancelFairPlay), findsOneWidget);
-
-    // Quay lại: không hủy.
-    await tester.tap(find.text(LfgStrings.lateCancelBack));
+    expect(find.text(LfgStrings.hostCancelMessage(0, 0, hasJoiners: true)), findsOneWidget);
+    await tester.tap(find.text(LfgStrings.keep));
     await tester.pumpAndSettle();
     expect(lfg.calls, isEmpty);
 
     await tester.tap(find.text(LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(LfgStrings.lateCancelConfirm));
+    await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
     expect(lfg.calls, ['cancel']);
-    expect(find.text(LfgStrings.lateCancelledMessage(75000)), findsOneWidget);
+    expect(find.text(LfgStrings.hostCancelledMessage), findsOneWidget);
   });
 
-  testWidgets('host hủy dưới 48h khi chưa ai vào: hoàn đủ tiền sân nhưng vẫn −20 Fair Play', (tester) async {
-    lfg.current = _BeLikeLfg.build(hostIsMe: true, startsIn: const Duration(hours: 20));
-    await pump(tester);
-
-    await tester.tap(find.text(LfgStrings.cancelMatch));
-    await tester.pumpAndSettle();
-    expect(find.text(LfgStrings.lateCancelWarningNoJoiner), findsOneWidget);
-    expect(find.text(LfgStrings.lateCancelLossLabel), findsNothing);
-    expect(find.text(LfgStrings.lateCancelFairPlay), findsOneWidget);
-  });
-
-  testWidgets('cảnh báo hủy đơn phương không tràn trên máy nhỏ, chữ phóng to', (tester) async {
+  testWidgets('hộp hủy kèo không tràn trên máy nhỏ, chữ phóng to', (tester) async {
     lfg.current = _BeLikeLfg.build(hostIsMe: true, startsIn: const Duration(hours: 20), courtPrice: 1500000, otherJoiners: 3);
     tester.view.physicalSize = const Size(320 * 2, 568 * 2);
     tester.view.devicePixelRatio = 2;
@@ -201,6 +183,6 @@ void main() {
     await tester.tap(find.text(LfgStrings.cancelMatch));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text(LfgStrings.lateCancelConfirm), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch), findsOneWidget);
   });
 }

@@ -60,7 +60,7 @@ void main() {
     expect(find.text('Trung Tâm TDTT Kỳ Hòa'), findsNothing); // không có cầu lông
   });
 
-  testWidgets('Tìm sân: bảng lọc có khoảng giá / số sao / tiện ích; áp dụng thì lọc kết quả, đặt lại thì bỏ hết', (tester) async {
+  testWidgets('Tìm sân: bảng lọc có khoảng giá / tiện ích, không có sắp xếp / số sao (như Web); áp dụng thì lọc kết quả, đặt lại thì bỏ hết', (tester) async {
     await pumpScreen(
       tester,
       const FacilitySearchScreen(
@@ -69,15 +69,14 @@ void main() {
     );
     final repo = AppRepositories.facility;
     final expected = await repo.searchFacilities(
-        const FacilitySearchQuery(city: 'Hồ Chí Minh', minRating: 4.5, amenityIds: {'Bãi giữ xe'}));
+        const FacilitySearchQuery(city: 'Hồ Chí Minh', amenityIds: {'Bãi giữ xe'}));
 
     await tester.tap(find.text(FacilityStrings.filterTitle));
     await tester.pumpAndSettle();
     expect(find.text(FacilityStrings.priceRange), findsOneWidget);
-    expect(find.text(FacilityStrings.sortNewest), findsOneWidget);
+    expect(find.text(FacilityStrings.sortNewest), findsNothing);
+    expect(find.text(FacilityStrings.minRating), findsNothing);
 
-    await tester.tap(find.text(FacilityStrings.ratingAtLeast('4,5')));
-    await tester.pumpAndSettle();
     final amenity = find.widgetWithText(FilterChip, 'Bãi giữ xe');
     await tester.ensureVisible(amenity);
     await tester.tap(amenity);

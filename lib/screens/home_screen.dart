@@ -3,18 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_colors.dart';
 import '../core/constants/vietnam_cities.dart';
+import '../core/strings/home_recommend_strings.dart';
 import '../core/strings/lfg_strings.dart';
 import '../data/app_repositories.dart';
+import '../data/preferred_city.dart';
+import '../data/session_store.dart';
+import '../models/app_user.dart';
 import '../models/lfg_match.dart';
+import '../widgets/home/home_extra_sections.dart';
 import '../widgets/home/recommended_courts_section.dart';
+import '../widgets/home/upcoming_booking_section.dart';
+import '../widgets/common/app_logo.dart';
 import '../widgets/common/section_header.dart';
 import '../widgets/lfg/lfg_actions.dart';
 import '../widgets/lfg/lfg_match_card.dart';
 import '../widgets/main_drawer.dart';
 import '../widgets/notification/notification_bell.dart';
+import '../widgets/profile/user_avatar.dart';
 import 'auth/login_screen.dart';
+import 'facility/facility_search_screen.dart';
 import 'lfg/lfg_match_detail_screen.dart';
 import 'main/main_navigation_screen.dart';
+import 'tournament/tournaments_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -24,7 +34,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String? _userName;
+  AppUser? _user;
   bool _isLoggedIn = false;
 
   // Carousel Controller
@@ -32,13 +42,34 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentBannerIndex = 0;
   Timer? _bannerTimer;
 
-  final List<String> _bannerImages = [
-    'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&q=80&w=1000',
-    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&q=80&w=1000',
-    'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&q=80&w=1000',
+  /// Banner giới thiệu chức năng (không hứa ưu đãi); bấm vào mở đúng chức năng.
+  late final List<_Banner> _banners = [
+    _Banner(
+      'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&q=80&w=1000',
+      HomeRecommendStrings.bannerBookTag,
+      HomeRecommendStrings.bannerBookTitle,
+      () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FacilitySearchScreen())),
+    ),
+    _Banner(
+      'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&q=80&w=1000',
+      HomeRecommendStrings.bannerLfgTag,
+      HomeRecommendStrings.bannerLfgTitle,
+      () => Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const MainNavigationScreen(initialIndex: 1)),
+        (route) => false,
+      ),
+    ),
+    _Banner(
+      'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&q=80&w=1000',
+      HomeRecommendStrings.bannerTournamentTag,
+      HomeRecommendStrings.bannerTournamentTitle,
+      () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TournamentsScreen())),
+    ),
   ];
 
   // Gợi ý kèo LFG đang thiếu người (2 kèo sớm nhất trên bảng tin)
+  City? _lfgCity;
   List<LfgMatch> _lfgSuggestions = [];
   String? _myUserId;
 
@@ -53,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _startBannerAutoScroll() {
     _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (_bannerController.hasClients) {
-        int nextIndex = (_currentBannerIndex + 1) % _bannerImages.length;
+        int nextIndex = (_currentBannerIndex + 1) % _banners.length;
         _bannerController.animateToPage(
           nextIndex,
           duration: const Duration(milliseconds: 500),
@@ -65,15 +96,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadUserData() async {
     final prefs = await SharedPreferences.getInstance();
+    final user = await SessionStore.readUser();
+    if (!mounted) return;
     setState(() {
-      _isLoggedIn = prefs.getBool('is_logged_in') ?? false;
-      _userName = prefs.getString('user_name') ?? 'Khoa Cao';
+      _isLoggedIn = prefs.getBool(SessionStore.keyIsLoggedIn) ?? false;
+      _user = user;
     });
   }
 
+  void _openAccount() => Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (_) => const MainNavigationScreen(initialIndex: 4)),
+    (route) => false,
+  );
+
   Future<void> _loadLfgSuggestions() async {
     try {
-      final feed = await AppRepositories.lfg.getFeed(LfgFeedQuery(city: VietnamCities.hoChiMinh.name));
+      // Kèo ở thành phố gần vị trí trong khảo sát người chơi (không có thì TP.HCM), cùng mặc định với tab Ghép trận.
+      final city = _lfgCity ??= await loadPreferredCity();
+      final feed = await AppRepositories.lfg.getFeed(LfgFeedQuery(city: city.name));
       final user = await AppRepositories.auth.getCurrentUser();
       if (!mounted) return;
       setState(() {
@@ -120,16 +161,24 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildBannerCarousel(),
             const SizedBox(height: 20),
 
+            // Đơn chia tiền đang chờ góp (như Web); không có thì ẩn
+            const PendingSplitBookingsSection(),
+
             // 2. Upcoming Match Widget (Trận LFG/Booking Sắp Diễn Ra)
-            _buildUpcomingMatchWidget(context),
-            const SizedBox(height: 20),
+            const UpcomingBookingSection(),
 
             // 3. Nearby Recommended LFGs (Gợi Ý LFG Gần Bạn)
             _buildNearbyLfgSection(context),
             const SizedBox(height: 24),
 
+            // Kèo phù hợp với bạn (như Web)
+            const RecommendedLfgSection(),
+
             // 4. Sân trống trong giờ rảnh (theo khảo sát người chơi); không có gợi ý thì ẩn
             const RecommendedCourtsSection(),
+
+            // Giải đấu hợp với bạn (như Web)
+            const RecommendedTournamentsSection(),
           ],
         ),
       ),
@@ -151,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
       ),
-      // Logo tia sét như màn đăng nhập; chữ "SportNexus" chỉ hiện khi đủ chỗ (không bị cắt "...").
+      // Logo SportNexus như màn đăng nhập; chữ "SportNexus" chỉ hiện khi đủ chỗ (không bị cắt "...").
       title: LayoutBuilder(
         // FittedBox: máy rất hẹp + chữ to (nút bên phải chiếm gần hết thanh) thì logo thu nhỏ thay vì tràn.
         builder: (context, constraints) => FittedBox(
@@ -160,17 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: AppColors.authPrimary,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.flash_on, color: Colors.white, size: 18),
-            ),
-            // Logo 30 + khoảng 8 + chữ ~125 px ở cỡ chữ gốc; chữ phóng to thì cần rộng hơn tương ứng.
-            if (constraints.maxWidth >= 38 + 125 * MediaQuery.textScalerOf(context).scale(1)) ...[
+            const AppLogo(size: 40),
+            // Logo 40 + khoảng 8 + chữ ~125 px ở cỡ chữ gốc; chữ phóng to thì cần rộng hơn tương ứng.
+            if (constraints.maxWidth >= 48 + 125 * MediaQuery.textScalerOf(context).scale(1)) ...[
               const SizedBox(width: 8),
               const Text(
                 'SportNexus',
@@ -191,21 +232,20 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_isLoggedIn) const NotificationBell(),
         Padding(
           padding: const EdgeInsets.only(right: 16.0),
-          // Chỉ hiện avatar (chữ cái đầu), không hiện tên: tên dài không làm vỡ header.
+          // Chỉ hiện ảnh đại diện, không hiện tên: tên dài không làm vỡ header. Bấm mở tab Tài khoản.
           child: _isLoggedIn
               ? Tooltip(
-                  message: _userName ?? '',
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: AppColors.primaryGreen,
-                    child: Text(
-                      (_userName != null && _userName!.trim().isNotEmpty) ? _userName!.trim()[0].toUpperCase() : 'U',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                  message: _user?.fullName ?? HomeRecommendStrings.openAccount,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _openAccount,
+                    child: _user != null
+                        ? UserAvatar(user: _user!, radius: 16)
+                        : const CircleAvatar(
+                            radius: 16,
+                            backgroundColor: AppColors.primaryGreen,
+                            child: Icon(Icons.person, size: 18, color: Colors.white),
+                          ),
                   ),
                 )
               : OutlinedButton.icon(
@@ -216,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                   icon: const Icon(Icons.login, size: 18),
-                  label: const Text('Sign In'),
+                  label: const Text(HomeRecommendStrings.signIn),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primaryGreen,
                     side: const BorderSide(color: AppColors.primaryGreen),
@@ -243,14 +283,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 _currentBannerIndex = index;
               });
             },
-            itemCount: _bannerImages.length,
+            itemCount: _banners.length,
             itemBuilder: (context, index) {
-              return Container(
+              final banner = _banners[index];
+              return GestureDetector(
+                onTap: banner.onTap,
+                child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   image: DecorationImage(
-                    image: NetworkImage(_bannerImages[index]),
+                    image: NetworkImage(banner.image),
                     fit: BoxFit.cover,
                   ),
                   boxShadow: const [
@@ -269,9 +312,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
+                    // right: chữ dài / chữ phóng to thì xuống dòng trong banner thay vì tràn ra ngoài.
                     Positioned(
                       bottom: 12,
                       left: 16,
+                      right: 16,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -281,14 +326,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: AppColors.primaryGreen,
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: const Text('ƯU ĐÃI THÁNG 10', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                            child: Text(banner.tag, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                           ),
                           const SizedBox(height: 4),
-                          const Text('Đặt Sân Giảm 20% Khi Đổi Điểm', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                          Text(
+                            banner.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                     ),
                   ],
+                ),
                 ),
               );
             },
@@ -299,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Page Dots Indicator
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(_bannerImages.length, (index) {
+          children: List.generate(_banners.length, (index) {
             final bool isSelected = _currentBannerIndex == index;
             return AnimatedContainer(
               duration: const Duration(milliseconds: 300),
@@ -317,115 +368,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildUpcomingMatchWidget(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: [
-          SectionHeader(
-            icon: Icons.stars_rounded,
-            title: 'Trận sắp diễn ra',
-            onSeeAll: () {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const MainNavigationScreen(initialIndex: 3)),
-                (route) => false,
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-
-          // Match Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF1D5238), Color(0xFF0D7038)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(color: AppColors.primaryGreen.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Wrap: máy hẹp / chữ to thì tên sân xuống dòng thay vì tràn.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade400,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.timer, size: 12, color: Colors.black87),
-                          const SizedBox(width: 4),
-                          Flexible(child: Text('Bắt đầu sau 45 phút', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.amber.shade900))),
-                        ],
-                      ),
-                    ),
-                    const Text('Sân Eco Quận 7', style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Text('Cầu Lông Đôi (2 vs 2)', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                const Row(
-                  children: [
-                    Icon(Icons.location_on_outlined, color: Colors.white70, size: 14),
-                    SizedBox(width: 4),
-                    Flexible(child: Text('Sân 1 • Quận 7, P. Tân Thuận Đông', style: TextStyle(color: Colors.white70, fontSize: 12))),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                const Row(
-                  children: [
-                    Icon(Icons.access_time, color: Colors.amber, size: 14),
-                    SizedBox(width: 4),
-                    Flexible(child: Text('Hôm nay • 19:30 - 20:30', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold))),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Button "Xem Vé QR Check-in"
-                SizedBox(
-                  width: double.infinity,
-                  height: 40,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pushAndRemoveUntil(
-                        context,
-                        MaterialPageRoute(builder: (_) => const MainNavigationScreen(initialIndex: 3)),
-                        (route) => false,
-                      );
-                    },
-                    icon: const Icon(Icons.qr_code_2, color: AppColors.primaryGreen, size: 18),
-                    label: const Text('MỞ VÉ QR CHECK-IN', style: TextStyle(color: AppColors.primaryGreen, fontWeight: FontWeight.bold, fontSize: 12)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildNearbyLfgSection(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -435,7 +377,9 @@ class _HomeScreenState extends State<HomeScreen> {
           SectionHeader(
             icon: Icons.local_fire_department,
             iconColor: Colors.deepOrange,
-            title: 'Kèo đang thiếu người',
+            title: _lfgCity == null
+                ? HomeRecommendStrings.lfgNeedPlayers
+                : HomeRecommendStrings.lfgNeedPlayersIn(_lfgCity!.name),
             onSeeAll: () {
               Navigator.pushAndRemoveUntil(
                 context,
@@ -463,4 +407,13 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _Banner {
+  final String image;
+  final String tag;
+  final String title;
+  final VoidCallback onTap;
+
+  const _Banner(this.image, this.tag, this.title, this.onTap);
 }

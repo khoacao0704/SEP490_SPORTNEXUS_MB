@@ -1,6 +1,5 @@
-/// Luật hoàn tiền khi người đặt hủy (BE BookingCancelPolicy.Evaluate, 24/11/2026), theo thời gian còn lại tới giờ chơi:
-/// - từ 7 ngày: hoàn 100% • từ 3 đến dưới 7 ngày: 80% • từ 48 giờ đến dưới 3 ngày: 50%
-/// - dưới 48 giờ: đơn lẻ hoàn 0%, gói định kỳ không hủy được.
+/// Luật hoàn tiền khi người đặt hủy — THEO WEB (user chốt 04/12/2026, thay bậc 7 ngày / 3 ngày / 48 giờ của BE 24/11):
+/// - còn từ 48 giờ: hoàn 100% • dưới 48 giờ: đơn lẻ hoàn 0%, gói định kỳ không hủy được.
 /// - Đơn chia Điểm còn chờ góp: luôn hoàn 100%.
 /// - Gói định kỳ: bậc xét MỘT lần theo buổi đầu còn hiệu lực; % áp cho từng buổi, tổng hoàn = tổng các buổi.
 /// - Đơn chia Điểm đã đủ: mọi người cùng một %, chia theo tỷ lệ phần đã góp (người cuối nhận phần còn lại).
@@ -11,9 +10,7 @@ class BookingCancelPolicy {
 
   /// (còn lại ít nhất, % hoàn), sắp từ mốc xa nhất.
   static const List<(Duration, int)> tiers = [
-    (Duration(days: 7), 100),
-    (Duration(days: 3), 80),
-    (Duration(hours: 48), 50),
+    (Duration(hours: 48), 100),
   ];
 
   /// Dưới mốc này: đơn lẻ hoàn 0%, gói không hủy được.
@@ -78,6 +75,10 @@ class RecurringBookingRules {
 
   static const int minSessions = 4;
 
+  /// Số tuần chọn được khi bật lặp lại (như Web): 2–8. Dưới [minSessions] tuần thì đặt như đơn thường, không phải gói.
+  static const int minWeeks = 2;
+  static const int maxWeeks = 8;
+
   static const Duration interval = Duration(days: 7);
 
   /// Chủ sân đặt % giảm trong khoảng 0–[maxDiscountPercent] (BE trả 400 nếu ngoài khoảng); gợi ý sẵn [suggestedDiscountPercent].
@@ -87,4 +88,11 @@ class RecurringBookingRules {
 
   /// Giá sau giảm [percent]% (làm tròn tới đồng); chỉ để hiển thị trước khi đặt, giá thật lấy từ BE.
   static int discounted(int amount, int percent) => percent <= 0 ? amount : (amount * (100 - percent) / 100).round();
+}
+
+/// Như Web / BE: mỗi lần giữ chỗ / đặt sân tối đa [maxSlotsPerBooking] ca, tính cả ca của các tuần lặp lại.
+class BookingLimits {
+  BookingLimits._();
+
+  static const int maxSlotsPerBooking = 24;
 }

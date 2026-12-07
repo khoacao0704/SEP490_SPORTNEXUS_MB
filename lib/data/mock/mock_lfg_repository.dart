@@ -151,7 +151,7 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
   }
 
   @override
-  Future<LfgMatch> confirmClaim(String claimId, {String? teamId}) async {
+  Future<LfgMatch> confirmClaim(String claimId, {String? teamId, String? side}) async {
     await _delay();
     final me = await _requireUser();
     final now = _now();
@@ -179,6 +179,7 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
             fairPlayScore: await _myFairPlay(),
             joinedAt: now,
             status: LfgMemberStatus.pending,
+            side: side,
           ),
         ],
       );
@@ -193,7 +194,7 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
     final updated = match.copyWith(
       members: [
         ...match.members,
-        LfgMember(userId: me.id, name: me.name, fairPlayScore: await _myFairPlay(), joinedAt: now),
+        LfgMember(userId: me.id, name: me.name, fairPlayScore: await _myFairPlay(), joinedAt: now, side: side),
       ],
       heldSlots: 0,
     );
@@ -414,23 +415,36 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
     }
     if (!match.isMember(me.id)) throw const LfgException(LfgStrings.notMember);
     _ensureNotEnded(match);
-    // Trước T−48h ai cũng rời được (kể cả kèo đã đủ người), hoàn 100%.
-    // Từ T−48h tới giờ chơi: người tham gia vẫn rời được nhưng là bùng kèo; host không rời được nữa.
+    // Luật Web: không rời trong 2 giờ cuối; dưới 48 giờ là bùng kèo (không hoàn, cọc cho host, −10 Fair Play);
+    // trước đó hoàn theo bậc 7 ngày 100% / 3 ngày 80% / 48 giờ 50%, phần còn lại chuyển cho host.
+    if (!match.canLeave(_now())) throw const LfgException(LfgStrings.leaveTooLate);
     if (match.isLateLeave(_now())) {
-      if (match.isHostedBy(me.id) || !_now().isBefore(match.start)) throw const LfgException(LfgStrings.leaveTooLate);
+      if (match.isHostedBy(me.id)) throw const LfgException(LfgStrings.hostLateLeave);
       return _forfeit(match, me.id);
     }
 
     final payments = await _payments();
-    final refund = payments[matchId]?.remove(me.id) ?? match.depositPerSlot;
+    final paid = payments[matchId]?.remove(me.id) ?? match.depositPerSlot;
     await _savePayments(payments);
+    final rest = match.members.where((m) => m.userId != me.id).toList();
+    // Người cuối cùng rời (kèo bị hủy): hoàn đủ.
+    final percent = rest.isEmpty ? 100 : match.leaveRefundPercent(_now());
+    final refund = (paid * percent / 100).round();
     await _walletFor(me.id).creditRefund(
       amount: refund,
-      description: 'Hoàn 100% cọc • rời kèo ${match.sport.label} • ${match.facilityName}',
+      description: 'Hoàn $percent% cọc • rời kèo ${match.sport.label} • ${match.facilityName}',
       reference: matchId,
     );
+    final host = match.members.where((m) => m.isHost && m.userId != me.id).firstOrNull;
+    if (paid > refund && host != null && walletOf != null) {
+      await walletOf!(host.userId).credit(
+        type: TransactionType.lfgForfeitIn,
+        amount: paid - refund,
+        description: 'Nhận phần cọc không hoàn • người chơi rời kèo ${match.sport.label} • ${match.facilityName}',
+        reference: matchId,
+      );
+    }
 
-    final rest = match.members.where((m) => m.userId != me.id).toList();
     if (rest.isEmpty) {
       // Người cuối cùng rời: kèo bị hủy (giữ danh sách để còn hiện trong "Kèo của tôi").
       await _saveMatch(match.copyWith(cancelReason: LfgCancelReason.everyoneLeft));

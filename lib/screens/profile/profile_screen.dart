@@ -18,6 +18,7 @@ import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/wallet_repository.dart';
 import '../../data/session_store.dart';
 import '../../models/app_user.dart';
+import '../../widgets/profile/profile_sports_section.dart';
 import '../../widgets/profile/user_avatar.dart';
 import '../booking/split_payments_screen.dart';
 import '../fair_play/fair_play_screen.dart';
@@ -133,7 +134,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           children: [
             _buildUserInfo(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            const SizedBox(width: double.infinity, child: ProfileSportsSection()),
+            const SizedBox(height: 16),
             _buildWalletCard(context),
             const SizedBox(height: 12),
             _menuTile(

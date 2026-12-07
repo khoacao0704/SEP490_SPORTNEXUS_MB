@@ -152,4 +152,35 @@ void main() {
     );
     expect(ApiErrorCodes.onboardingRequired, 'ONBOARDING_REQUIRED');
   });
+
+  test('môn và trình độ trong Hồ sơ (như Web): GET / PUT /api/auth/me/sports, ghi đè cả danh sách', () async {
+    server.routes['GET ${ApiPlayerProfileRepository.mySportsPath}'] = (
+      200,
+      _ok([
+        {'sportCategoryId': 'cat-cl', 'sportCategoryName': 'Cầu lông', 'skillLevel': 'ADVANCED'},
+        {'sportCategoryId': 'cat-bd', 'skillLevel': 'beginner'},
+        {'sportCategoryId': 'cat-la', 'sportCategoryName': 'Môn lạ'},
+      ]),
+    );
+    final sports = await repo.getMySports();
+    expect(sports.map((s) => s.sport), [Sport.badminton, Sport.football]);
+    expect(sports.map((s) => s.level), [SkillLevel.advanced, SkillLevel.beginner]);
+
+    server.routes['PUT ${ApiPlayerProfileRepository.mySportsPath}'] = (200, _ok(null));
+    final saved = await repo.saveMySports(const [SurveySport(sport: Sport.football, level: SkillLevel.professional)]);
+    expect(server.requests.last.data, {
+      'sports': [
+        {'sportCategoryId': 'cat-bd', 'skillLevel': 'PROFESSIONAL'},
+      ],
+    });
+    expect(saved.single.level, SkillLevel.professional);
+
+    // Môn BE chưa có: báo lỗi, không gửi.
+    final before = server.requests.length;
+    await expectLater(
+      repo.saveMySports(const [SurveySport(sport: Sport.tennis, level: SkillLevel.beginner)]),
+      throwsA(isA<PlayerProfileException>()),
+    );
+    expect(server.requests.length, before);
+  });
 }

@@ -65,7 +65,7 @@ class _RecommendedCourtsSectionState extends State<RecommendedCourtsSection> {
           price: c.price,
           isAvailable: true,
         ),
-      ]);
+      ], reserve: true);
     } on FacilityException catch (e) {
       if (mounted) setState(() => _bookingId = null);
       _error(e.message);

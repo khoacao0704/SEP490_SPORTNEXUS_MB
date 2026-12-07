@@ -15,7 +15,6 @@ import '../../widgets/owner/owner_badges.dart';
 import '../../widgets/owner/owner_cancel_dialog.dart';
 import '../../widgets/owner/slot_pickers.dart' show DateButton;
 import '../../widgets/owner/stat_grid.dart';
-import 'listing_fee_screen.dart';
 import 'owner_booking_detail_screen.dart';
 import 'owner_complaints_screen.dart';
 import 'owner_courts_screen.dart';
@@ -28,8 +27,8 @@ String _pct(double? v) => v == null ? OwnerDashboardStrings.dash : '${v.toString
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Tổng quan của cơ sở đang chọn (như Dashboard Web): kỳ 7/30/90 ngày, 4 thẻ chỉ số, doanh thu theo ngày,
-/// việc cần xử lý, so sánh tháng / quý, số đơn từng sân, khách hôm nay, hiệu quả từng sân, bảng doanh thu sân con.
-/// Mobile giữ thêm banner phí duy trì.
+/// việc cần xử lý, so sánh tháng / quý, số đơn từng sân, khách hôm nay, hiệu quả từng sân, bảng doanh thu sân con,
+/// ví / tiền thuê giải / shop, lý do hủy đơn.
 class OwnerOverviewScreen extends StatefulWidget {
   final String ownerName;
   final String? facilityId;
@@ -267,7 +266,6 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
         Text(OwnerStrings.greeting(widget.ownerName),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textMain)),
         const SizedBox(height: 16),
-        ListingFeeBanner(revision: widget.revision),
         const Padding(
           padding: EdgeInsets.only(top: 60),
           child: Text(OwnerStrings.noFacilityHint, textAlign: TextAlign.center),
@@ -283,7 +281,6 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
     return [
       ..._header(),
       const SizedBox(height: 12),
-      ListingFeeBanner(revision: widget.revision),
       StatGrid(
         children: [
           _Kpi(
@@ -320,6 +317,37 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
           ),
         ],
       ),
+      // Như Web 27/11: thực nhận về ví, thuê sân giải (khi có), shop tại quầy (khi BE trả).
+      if (d != null) ...[
+        const SizedBox(height: 10),
+        StatGrid(
+          children: [
+            _Kpi(
+              icon: Icons.savings_outlined,
+              tone: BadgeTone.green,
+              label: OwnerDashboardStrings.kpiWallet(days),
+              value: Formatters.vnd(d.walletRevenue),
+              sub: OwnerDashboardStrings.walletSub(Formatters.vnd(d.pendingSettlement), Formatters.vnd(d.platformFee)),
+            ),
+            if (d.tournamentRentRevenue > 0)
+              _Kpi(
+                icon: Icons.emoji_events_outlined,
+                tone: BadgeTone.amber,
+                label: OwnerDashboardStrings.kpiTournamentRent,
+                value: Formatters.vnd(d.tournamentRentRevenue),
+                sub: OwnerDashboardStrings.tournamentRentSub,
+              ),
+            if (d.shopRevenue != null)
+              _Kpi(
+                icon: Icons.storefront_outlined,
+                tone: BadgeTone.blue,
+                label: OwnerDashboardStrings.kpiShop,
+                value: '${Formatters.vnd(d.shopRevenue!)} ${OwnerDashboardStrings.shopOrders(d.shopOrders)}',
+                sub: OwnerDashboardStrings.shopSub,
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 16),
       _RevenuePanel(days: d?.revenueByDay ?? const [], loading: loading, periodDays: days),
       const SizedBox(height: 16),
@@ -332,6 +360,8 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
       _todayPanel(),
       const SizedBox(height: 16),
       _courtPerfPanel(d),
+      const SizedBox(height: 16),
+      _cancelReasonsPanel(d),
       const SizedBox(height: 16),
       _CourtRevenueTable(
         key: ValueKey('tbl-${widget.facilityId}-$days-${widget.revision}'),
@@ -483,6 +513,66 @@ class _OwnerOverviewScreenState extends State<OwnerOverviewScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Bảng "Lý do hủy sân" của Web, trên mobile xếp thành từng dòng thẻ.
+  Widget _cancelReasonsPanel(OwnerDashboard? d) {
+    final items = d?.cancellationReasons ?? const <CancelReasonStat>[];
+    final total = items.fold<int>(0, (s, e) => s + e.count);
+    final maxCount = items.fold<int>(1, (m, e) => e.count > m ? e.count : m);
+    BadgeTone tone(String by) => switch (by) {
+          'CUSTOMER' => BadgeTone.amber,
+          'OWNER' => BadgeTone.red,
+          'ADMIN' => BadgeTone.purple,
+          _ => BadgeTone.gray,
+        };
+    return _Panel(
+      title: OwnerDashboardStrings.cancelReasonsTitle,
+      subtitle: OwnerDashboardStrings.cancelReasonsSub(_periodDays, total),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (d == null) _Muted(_dataError != null ? OwnerDashboardStrings.dash : OwnerDashboardStrings.loading),
+          if (d != null && items.isEmpty) const _Muted(OwnerDashboardStrings.noCancellations),
+          for (final r in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text(r.reason.isEmpty ? '—' : r.reason, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      const SizedBox(width: 8),
+                      OwnerBadge(OwnerDashboardStrings.cancelledBy[r.cancelledBy] ?? r.cancelledBy, tone: tone(r.cancelledBy)),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: r.count / maxCount,
+                      minHeight: 6,
+                      backgroundColor: BadgeTone.gray.background,
+                      color: tone(r.cancelledBy).foreground,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    OwnerDashboardStrings.cancelCount(r.count, r.percent.toStringAsFixed(r.percent % 1 == 0 ? 0 : 1).replaceAll('.', ',')),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    OwnerDashboardStrings.cancelMoney(Formatters.vnd(r.refundedAmount), Formatters.vnd(r.penaltyAmount)),
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

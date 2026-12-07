@@ -1,26 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/tournament_rules.dart';
 import '../../core/strings/organizer_strings.dart';
 import '../../core/strings/player_tournament_strings.dart';
 import '../../data/app_repositories.dart';
 import '../../data/repositories/tournament_repository.dart';
-import '../../models/identity_verification.dart';
 import '../../models/organized_tournament.dart';
 import '../../theme/app_colors.dart';
-import '../profile/identity_verification_screen.dart';
-import 'create_tournament_screen.dart';
 import 'organized_tournament_screen.dart';
 
-/// Tab "Giải tôi tổ chức": nút tạo giải (khóa khi Fair Play < 90 hoặc CCCD chưa duyệt), lọc theo nhóm, danh sách.
-/// Chủ sân dùng lại tab này: [ownerMode] bỏ điều kiện Fair Play / CCCD, tạo giải tại [ownerFacility] (cơ sở đang quản lý);
-/// [facilityScope] = giải người khác tổ chức tại cơ sở của tôi (chỉ xem và giữ ca, không có nút tạo).
+/// Tab "Giải tôi tổ chức": danh sách giải tài khoản này đã tạo (trên Web), lọc theo nhóm, bấm để xem.
+/// Mobile không tạo giải (chốt 04/12/2026). Chủ sân dùng lại tab này: [ownerMode] mở màn xem kèm giữ / trả ca;
+/// [facilityScope] = giải người khác tổ chức tại cơ sở của tôi.
 class OrganizedTournamentsTab extends StatefulWidget {
   final bool ownerMode;
-  final FacilityOption? ownerFacility;
   final bool facilityScope;
 
-  const OrganizedTournamentsTab({super.key, this.ownerMode = false, this.ownerFacility, this.facilityScope = false});
+  const OrganizedTournamentsTab({super.key, this.ownerMode = false, this.facilityScope = false});
 
   @override
   State<OrganizedTournamentsTab> createState() => _OrganizedTournamentsTabState();
@@ -30,9 +25,6 @@ class _OrganizedTournamentsTabState extends State<OrganizedTournamentsTab> with 
   List<OrganizedTournament>? _items;
   String? _error;
   OrganizedGroup? _filter;
-  String? _fairPlayBlock;
-  IdentityStatus? _kyc;
-  bool _kycKnown = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -41,7 +33,6 @@ class _OrganizedTournamentsTabState extends State<OrganizedTournamentsTab> with 
   void initState() {
     super.initState();
     _load();
-    _loadEligibility();
   }
 
   Future<void> _load() async {
@@ -56,50 +47,12 @@ class _OrganizedTournamentsTabState extends State<OrganizedTournamentsTab> with 
     }
   }
 
-  /// Chưa tải được điểm / hồ sơ thì không chặn, để BE quyết (như Web).
-  Future<void> _loadEligibility() async {
-    if (widget.ownerMode) return; // Chủ sân: chỉ cần cơ sở đã duyệt.
-    try {
-      final user = await AppRepositories.auth.getCurrentUser();
-      if (mounted) setState(() => _fairPlayBlock = TournamentRules.fairPlayBlock(user?.fairPlayScore));
-    } catch (_) {}
-    try {
-      final v = await AppRepositories.identity.getMyVerification();
-      if (mounted) {
-        setState(() {
-          _kyc = v?.status;
-          _kycKnown = true;
-        });
-      }
-    } catch (_) {}
-  }
-
-  String? get _kycBlock {
-    if (!_kycKnown || _kyc == IdentityStatus.approved) return null;
-    return _kyc == IdentityStatus.pending ? OrganizerStrings.kycPending : OrganizerStrings.kycRequired;
-  }
-
-  bool get _blocked => widget.ownerMode ? widget.ownerFacility == null : _fairPlayBlock != null || _kycBlock != null;
-
-  Future<void> _create() async {
-    final created = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => CreateTournamentScreen(fixedFacility: widget.ownerFacility)),
-    );
-    if (created == true) _load();
-  }
-
   Future<void> _open(OrganizedTournament t) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => OrganizedTournamentScreen(tournamentId: t.id, ownerMode: widget.ownerMode)),
     );
     _load();
-  }
-
-  Future<void> _verify() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const IdentityVerificationScreen()));
-    _loadEligibility();
   }
 
   @override
@@ -113,31 +66,29 @@ class _OrganizedTournamentsTabState extends State<OrganizedTournamentsTab> with 
               if (_filter == null || t.group == _filter) t,
           ];
     return RefreshIndicator(
-      onRefresh: () async {
-        await Future.wait([_load(), _loadEligibility()]);
-      },
+      onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           if (!widget.facilityScope)
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _blocked ? null : _create,
-              icon: const Icon(Icons.add_circle_outline),
-              label: const Text(OrganizerStrings.createNew),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGreen,
-                foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.language, color: Color(0xFF1D4ED8), size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      OrganizerStrings.createOnWeb,
+                      style: TextStyle(fontSize: 13, color: Color(0xFF1E3A8A)),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          if (_blocked && !widget.facilityScope) ...[
-            const SizedBox(height: 12),
-            widget.ownerMode ? _ownerBanner() : _blockBanner(),
-          ],
           const SizedBox(height: 12),
           if (items != null && items.isNotEmpty)
             Wrap(
@@ -179,44 +130,6 @@ class _OrganizedTournamentsTabState extends State<OrganizedTournamentsTab> with 
       ),
     );
   }
-
-  Widget _ownerBanner() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
-    child: const Text(OrganizerStrings.noFacility, style: TextStyle(fontSize: 13, color: Color(0xFF1E3A8A))),
-  );
-
-  Widget _blockBanner() => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.shield_outlined, color: Color(0xFF1D4ED8), size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                [
-                  if (_fairPlayBlock != null) '$_fairPlayBlock ${OrganizerStrings.fairPlayHint}',
-                  ?_kycBlock,
-                  OrganizerStrings.stillManage,
-                ].join(' '),
-                style: const TextStyle(fontSize: 13, color: Color(0xFF1E3A8A)),
-              ),
-            ),
-          ],
-        ),
-        if (_kycBlock != null && _kyc != IdentityStatus.pending)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(onPressed: _verify, child: const Text(OrganizerStrings.verifyNow)),
-          ),
-      ],
-    ),
-  );
 
   Widget _message(String text, {bool retry = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 32),

@@ -183,73 +183,48 @@ void main() {
   }
 
   group('Host hủy kèo LFG', () {
-    testWidgets('ĐỦ NGƯỜI, dưới 48h (2 người vào, sân 150k): mất 75.000đ, mỗi người 37.500đ, −20 FP', (tester) async {
+    // Luật Web (chốt 04/12/2026): người tham gia hoàn 100% + mã giảm 5%; host hoàn tiền sân theo bậc
+    // (7 ngày 100% / 3 ngày 80% / 48 giờ 50% / dưới 48 giờ 0%) và −10 Fair Play. Sân mẫu 150.000.
+    testWidgets('dưới 48h, đã có người vào: host không được hoàn tiền sân, −10 FP', (tester) async {
       serveCard(({bool cancelled = false}) =>
           _card(startsIn: const Duration(hours: 20), totalSlots: 2, remaining: 0, cancelled: cancelled));
       await openDialog(tester);
 
-      expect(find.text(LfgStrings.lateCancelWarning), findsOneWidget);
-      expect(find.text('−${Formatters.vnd(75000)}'), findsOneWidget);
-      expect(find.text(LfgStrings.lateCancelCompensation(2)), findsOneWidget);
-      expect(find.text(Formatters.vnd(37500)), findsOneWidget);
-      expect(find.text(LfgStrings.lateCancelFairPlay), findsOneWidget);
-
-      await tester.tap(find.text(LfgStrings.lateCancelConfirm));
+      expect(find.text(LfgStrings.hostCancelMessage(0, 0, hasJoiners: true)), findsOneWidget);
+      await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch));
       await tester.pumpAndSettle();
       expect(server.posts(ApiLfgRepository.cancelPath(_cardId)), hasLength(1));
-      expect(find.text(LfgStrings.lateCancelledMessage(75000)), findsOneWidget);
+      expect(find.text(LfgStrings.hostCancelledMessage), findsOneWidget);
       expect(find.text(LfgStrings.statusCancelled), findsOneWidget);
       expect(find.text(LfgStrings.cancelMatch), findsNothing);
     });
 
-    testWidgets('CHƯA ĐỦ NGƯỜI, dưới 48h (1/3 người vào, có 1 người được mời): bồi thường chỉ cho người đã vào',
-        (tester) async {
-      serveCard(({bool cancelled = false}) => _card(
-          startsIn: const Duration(hours: 30), totalSlots: 3, remaining: 2, cancelled: cancelled, withParticipants: true));
-      await openDialog(tester);
-
-      expect(find.text(LfgStrings.lateCancelWarning), findsOneWidget);
-      expect(find.text('−${Formatters.vnd(75000)}'), findsOneWidget);
-      expect(find.text(LfgStrings.lateCancelCompensation(1)), findsOneWidget);
-      expect(find.text(Formatters.vnd(75000)), findsOneWidget);
-    });
-
-    testWidgets('CHƯA AI VÀO, dưới 48h: không mất tiền sân, vẫn −20 FP', (tester) async {
+    testWidgets('còn 3 ngày: host được hoàn 80% tiền sân', (tester) async {
       serveCard(({bool cancelled = false}) =>
-          _card(startsIn: const Duration(hours: 5), totalSlots: 3, remaining: 3, cancelled: cancelled));
+          _card(startsIn: const Duration(days: 3, hours: 1), totalSlots: 2, remaining: 0, cancelled: cancelled));
       await openDialog(tester);
-
-      expect(find.text(LfgStrings.lateCancelWarningNoJoiner), findsOneWidget);
-      expect(find.text(LfgStrings.lateCancelLossLabel), findsNothing);
-      await tester.tap(find.text(LfgStrings.lateCancelConfirm));
-      await tester.pumpAndSettle();
-      expect(find.text(LfgStrings.lateCancelledMessage(0)), findsOneWidget);
+      expect(find.text(LfgStrings.hostCancelMessage(80, 120000, hasJoiners: true)), findsOneWidget);
     });
 
-    testWidgets('ĐỦ NGƯỜI, còn hơn 48h: popup thường (hoàn 100%, −10 FP), không phải cảnh báo gắt', (tester) async {
+    testWidgets('chưa ai vào: không nhắc hoàn cho người tham gia', (tester) async {
       serveCard(({bool cancelled = false}) =>
-          _card(startsIn: const Duration(days: 3), totalSlots: 2, remaining: 0, cancelled: cancelled));
+          _card(startsIn: const Duration(days: 8), totalSlots: 3, remaining: 3, cancelled: cancelled));
       await openDialog(tester);
-
-      expect(find.text(LfgStrings.hostCancelMessage(150000)), findsOneWidget);
-      expect(find.text(LfgStrings.lateCancelTitle), findsNothing);
-      await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch));
-      await tester.pumpAndSettle();
-      expect(find.text(LfgStrings.hostCancelledMessage), findsOneWidget);
+      expect(find.text(LfgStrings.hostCancelMessage(100, 150000, hasJoiners: false)), findsOneWidget);
     });
 
-    testWidgets('Quay lại thì không gọi BE; BE từ chối (đã check-in) thì hiện đúng câu của BE', (tester) async {
+    testWidgets('bấm Không thì không gọi BE; BE từ chối (đã check-in) thì hiện đúng câu của BE', (tester) async {
       serveCard(({bool cancelled = false}) =>
           _card(startsIn: const Duration(minutes: 20), totalSlots: 2, remaining: 0, cancelled: cancelled));
       await openDialog(tester);
-      await tester.tap(find.text(LfgStrings.lateCancelBack));
+      await tester.tap(find.text(LfgStrings.keep));
       await tester.pumpAndSettle();
       expect(server.posts(ApiLfgRepository.cancelPath(_cardId)), isEmpty);
 
       server.failures['POST ${ApiLfgRepository.cancelPath(_cardId)}'] = (400, 'Kèo đã check-in, không thể hủy.');
       await tester.tap(find.text(LfgStrings.cancelMatch));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(LfgStrings.lateCancelConfirm));
+      await tester.tap(find.widgetWithText(ElevatedButton, LfgStrings.cancelMatch));
       await tester.pumpAndSettle();
       expect(find.textContaining('Kèo đã check-in, không thể hủy.'), findsOneWidget);
       expect(find.text(LfgStrings.cancelMatch), findsOneWidget);

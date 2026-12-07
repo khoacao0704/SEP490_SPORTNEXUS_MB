@@ -9,7 +9,6 @@ import 'package:test1/data/mock/mock_auth_repository.dart';
 import 'package:test1/data/mock/mock_owner_repository.dart';
 import 'package:test1/data/mock/mock_wallet_repository.dart';
 import 'package:test1/models/app_user.dart';
-import 'package:test1/screens/owner/listing_fee_screen.dart';
 import 'package:test1/screens/owner/owner_account_screen.dart';
 import 'package:test1/screens/owner/owner_finance_screen.dart';
 
@@ -42,75 +41,43 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Doanh thu & Ví: số dư, doanh thu tháng, phí tạm tính, biểu đồ', (tester) async {
-    await pump(tester, const OwnerFinanceScreen());
-    // Màn mở ở tháng theo đồng hồ thật, dữ liệu giả lập cố định ở tháng 10/2026 → chuyển về đúng tháng đó trước.
-    final real = DateTime.now();
-    var months = (real.year * 12 + real.month) - (fixedNow.year * 12 + fixedNow.month);
-    for (; months != 0; months += months > 0 ? -1 : 1) {
-      await tester.tap(find.byIcon(months > 0 ? Icons.chevron_left : Icons.chevron_right));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text(OwnerFinanceStrings.monthLabel(DateTime(fixedNow.year, fixedNow.month))), findsOneWidget);
+  testWidgets('Doanh thu & Ví như Web: số dư, thu nhập trong kỳ 7/30/90 ngày, theo cơ sở (không có phí duy trì)', (tester) async {
+    await pump(tester, OwnerFinanceScreen(now: () => fixedNow));
     expect(find.text(OwnerFinanceStrings.walletBalance), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.totalRevenue), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.atCourt), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.estimatedFee), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.chartHint), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.byFacility), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.pendingBooking), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.netIncome(30)), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.platformFees(30)), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.breakdownTitle), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.byFacilityTitle), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.estimatedFee), findsNothing);
 
-    // Lùi về tháng 9 (đã có đủ số liệu), lọc một cơ sở.
-    await tester.tap(find.byIcon(Icons.chevron_left));
-    await tester.pumpAndSettle();
-    expect(find.text(OwnerFinanceStrings.monthLabel(DateTime(2026, 9))), findsOneWidget);
-    final september = await AppRepositories.owner.getMonthlyRevenue(DateTime(2026, 9));
-    expect(find.text(Formatters.vnd(september.total)), findsOneWidget);
+    final today = DateTime(fixedNow.year, fixedNow.month, fixedNow.day);
+    final e30 = (await tester.runAsync(
+        () => AppRepositories.owner.getEarnings(from: today.subtract(const Duration(days: 29)), to: today)))!;
+    expect(e30.netIncome, greaterThan(0));
+    expect(find.text(Formatters.vnd(e30.netIncome)), findsWidgets);
+    for (final f in e30.byFacility) {
+      expect(find.text(f.facilityName), findsOneWidget);
+    }
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Sân Bóng Hoa Lư'));
+    await tester.tap(find.text(OwnerFinanceStrings.periodDays(90)));
     await tester.pumpAndSettle();
-    final hoaLu = await AppRepositories.owner.getMonthlyRevenue(DateTime(2026, 9), facilityId: 'f-hcm-hoalu');
-    expect(find.text(Formatters.vnd(hoaLu.total)), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.byFacility), findsNothing);
+    expect(find.text(OwnerFinanceStrings.netIncome(90)), findsOneWidget);
+    final e90 = (await tester.runAsync(
+        () => AppRepositories.owner.getEarnings(from: today.subtract(const Duration(days: 89)), to: today)))!;
+    expect(e90.netIncome, greaterThanOrEqualTo(e30.netIncome));
+    expect(find.text(Formatters.vnd(e90.netIncome)), findsWidgets);
   });
 
-  testWidgets('nợ phí quá hạn: hiện cảnh báo cơ sở bị ẩn và chặn rút tiền', (tester) async {
+  testWidgets('không có phí duy trì: không cảnh báo nợ phí, rút tiền không bị chặn vì phí', (tester) async {
     await pump(tester, const OwnerFinanceScreen());
-    final sep = (await AppRepositories.owner.getListingFees()).first;
-    expect(find.text(OwnerFinanceStrings.overdueBanner(sep.month, sep.amount)), findsOneWidget);
-
+    expect(find.textContaining('quá hạn'), findsNothing);
     await tester.tap(find.text(OwnerFinanceStrings.withdraw));
     await tester.pumpAndSettle();
-    expect(find.text(OwnerFinanceStrings.withdrawBlocked), findsOneWidget);
+    expect(find.text(OwnerFinanceStrings.withdrawBlocked), findsNothing);
   });
 
-  testWidgets('trả phí bằng ví: hết quá hạn', (tester) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('${MockOwnerRepository.ownerWalletPrefix}${MockWalletRepository.keyBalance}', 50000000);
-    await pump(tester, const ListingFeeScreen());
-    expect(find.text(OwnerFinanceStrings.statusOverdue), findsOneWidget);
-    expect(find.text(OwnerFinanceStrings.statusPaid), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(ElevatedButton, OwnerFinanceStrings.pay));
-    await tester.pumpAndSettle();
-    expect(find.text(OwnerFinanceStrings.payByVietQr), findsOneWidget);
-    await tester.tap(find.text(OwnerFinanceStrings.payByWallet));
-    await tester.pumpAndSettle();
-
-    expect(find.text(OwnerFinanceStrings.statusOverdue), findsNothing);
-    expect(find.text(OwnerFinanceStrings.statusPaid), findsNWidgets(2));
-  });
-
-  testWidgets('ví không đủ: không chọn được trừ ví', (tester) async {
-    await pump(tester, const ListingFeeScreen());
-    await tester.tap(find.widgetWithText(ElevatedButton, OwnerFinanceStrings.pay));
-    await tester.pumpAndSettle();
-    expect(find.textContaining(OwnerFinanceStrings.insufficient), findsOneWidget);
-    await tester.tap(find.text(OwnerFinanceStrings.payByWallet));
-    await tester.pumpAndSettle();
-    expect(find.text(OwnerFinanceStrings.payByWallet), findsOneWidget); // vẫn ở sheet
-  });
-
-  testWidgets('tab Tài khoản mở được Doanh thu & Ví và Phí duy trì', (tester) async {
+  testWidgets('tab Tài khoản mở được Doanh thu & Ví, không còn mục Phí duy trì', (tester) async {
     await pump(tester, OwnerAccountScreen(user: owner));
     await tester.tap(find.text(OwnerStrings.menuRevenue));
     await tester.pumpAndSettle();
@@ -118,8 +85,6 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text(OwnerStrings.menuListingFee));
-    await tester.pumpAndSettle();
-    expect(find.text(OwnerFinanceStrings.feeTitle), findsOneWidget);
+    expect(find.text(OwnerStrings.menuListingFee), findsNothing);
   });
 }

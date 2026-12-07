@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../core/strings/wallet_strings.dart';
 import '../../data/app_repositories.dart';
 import '../../data/repositories/wallet_repository.dart';
 import '../../models/bank_account.dart';
@@ -15,8 +14,6 @@ class TopUpWalletScreen extends StatefulWidget {
 
 class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
   int _selectedAmount = 100000;
-  static const int _vietQrMethodId = 0;
-  int _selectedPaymentMethod = _vietQrMethodId; // 0: VietQR, 1: MoMo, 2: VNPAY
   bool _isLoading = false;
 
   final TextEditingController _amountController = TextEditingController(text: '100.000');
@@ -29,36 +26,6 @@ class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
 
   final List<int> _quickAmounts = [50000, 100000, 200000, 500000];
 
-  final List<Map<String, dynamic>> _paymentMethods = [
-    {
-      'id': 0,
-      'title': 'Tài khoản Ngân hàng (VietQR / Napas 24/7)',
-      'subtitle': '• Miễn phí nạp, tức thì trong 30 giây',
-      'icon': Icons.account_balance,
-      'color': Color(0xFFE8F5E9),
-      'iconColor': Color(0xFF2E7D32),
-      'tag': null,
-    },
-    {
-      'id': 1,
-      'title': 'Ví điện tử MoMo',
-      'subtitle': 'Liên kết ví MoMo hoặc quét mã QR',
-      'icon': Icons.account_balance_wallet,
-      'color': Color(0xFFFCE4EC),
-      'iconColor': Color(0xFFC2185B),
-      'tag': 'Tự động',
-    },
-    {
-      'id': 2,
-      'title': 'Cổng thanh toán VNPAY',
-      'subtitle': 'Hỗ trợ thẻ ATM nội địa & hơn 40 ngân hàng',
-      'icon': Icons.credit_card,
-      'color': Color(0xFFE3F2FD),
-      'iconColor': Color(0xFF1565C0),
-      'tag': 'Nội địa',
-    },
-  ];
-
   String _formatCurrency(int amount) {
     String str = amount.toString();
     RegExp reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
@@ -70,17 +37,6 @@ class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
       _selectedAmount = amount;
       _amountController.text = _formatCurrency(amount);
     });
-  }
-
-  /// Chỉ hỗ trợ VietQR (theo đặc tả: VietQR sandbox); MoMo / VNPAY hiển thị nhưng chưa dùng được.
-  void _selectPaymentMethod(int id) {
-    if (id != _vietQrMethodId) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(WalletStrings.onlyVietQr)));
-      return;
-    }
-    setState(() => _selectedPaymentMethod = id);
   }
 
   /// Tạo lệnh nạp rồi chuyển sang màn VietQR; ví chỉ được cộng khi BE xác nhận đã nhận tiền.
@@ -108,12 +64,6 @@ class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
 
   @override
   Widget build(BuildContext context) {
-    String paymentName = _selectedPaymentMethod == 0
-        ? 'VietQR / Napas'
-        : _selectedPaymentMethod == 1
-            ? 'MoMo'
-            : 'VNPAY';
-
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -313,92 +263,45 @@ class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  ..._paymentMethods.map((method) {
-                    final bool isSelected = _selectedPaymentMethod == method['id'];
-                    return GestureDetector(
-                      onTap: () => _selectPaymentMethod(method['id'] as int),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFFE8F5E9).withValues(alpha: 0.5) : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected ? AppColors.primaryGreen : const Color(0xFFE2E8F0),
-                            width: isSelected ? 1.5 : 1,
+                  // Hiện chỉ nạp qua VietQR: một phương thức cố định, không cần chọn.
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5E9).withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primaryGreen, width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE8F5E9),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.account_balance, color: Color(0xFF2E7D32), size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tài khoản Ngân hàng (VietQR / Napas 24/7)',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1E293B)),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                '• Miễn phí nạp, tức thì trong 30 giây',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            RadioGroup<int>(
-                              groupValue: _selectedPaymentMethod,
-                              onChanged: (val) {
-                                if (val != null) _selectPaymentMethod(val);
-                              },
-                              child: Radio<int>(value: method['id'] as int, activeColor: AppColors.primaryGreen),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: method['color'] as Color,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                method['icon'] as IconData,
-                                color: method['iconColor'] as Color,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          method['title'] as String,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                            color: Color(0xFF1E293B),
-                                          ),
-                                        ),
-                                      ),
-                                      if (method['tag'] != null) ...[
-                                        const SizedBox(width: 4),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFF1F5F9),
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            method['tag'] as String,
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                              color: Color(0xFF64748B),
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    method['subtitle'] as String,
-                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
+                        const Icon(Icons.check_circle, color: AppColors.primaryGreen, size: 20),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -441,7 +344,7 @@ class _TopUpWalletScreenState extends State<TopUpWalletScreen> {
                   const SizedBox(height: 16),
                   _buildSummaryRow('Số Điểm nhận', '${_formatCurrency(_selectedAmount)} Điểm'),
                   const SizedBox(height: 8),
-                  _buildSummaryRow('Nguồn tiền', paymentName),
+                  _buildSummaryRow('Nguồn tiền', 'VietQR / Napas'),
                   const SizedBox(height: 8),
                   _buildSummaryRow('Phí dịch vụ', 'Miễn phí', valueColor: const Color(0xFF16A34A)),
                   const Divider(height: 24, color: Color(0xFFE2E8F0)),

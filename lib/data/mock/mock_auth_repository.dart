@@ -291,16 +291,10 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AppUser> updateProfile({required String fullName, required String username, required String bio}) async {
+  Future<AppUser> updateProfile({required String fullName, required String bio}) async {
     final name = fullName.trim();
-    final user = username.trim();
-    if (name.isEmpty || user.isEmpty) throw const AuthException(AuthStrings.requiredField);
-    final me = await _me();
-    final accounts = await _loadAccounts();
-    if (accounts.any((a) => a.user.id != me.user.id && a.user.username.toLowerCase() == user.toLowerCase())) {
-      throw const AuthException(AuthStrings.usernameTaken);
-    }
-    return _update((u) => u.copyWith(fullName: name, username: user, bio: bio.trim()));
+    if (name.isEmpty) throw const AuthException(AuthStrings.requiredField);
+    return _update((u) => u.copyWith(fullName: name, bio: bio.trim()));
   }
 
   /// Bản giả lập lưu đường dẫn ảnh trong máy thay cho URL Cloudinary.

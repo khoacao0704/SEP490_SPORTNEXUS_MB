@@ -197,12 +197,12 @@ void main() {
     });
   });
 
-  testWidgets('Nạp tiền: MoMo chưa hỗ trợ; xác nhận thì sang màn VietQR', (tester) async {
+  testWidgets('Nạp tiền: chỉ có VietQR (ẩn MoMo / VNPAY); xác nhận thì sang màn VietQR', (tester) async {
     await pumpLaunched(tester, const TopUpWalletScreen());
 
-    await tester.tap(find.text('Ví điện tử MoMo'));
-    await settle(tester);
-    expect(find.text(WalletStrings.onlyVietQr), findsOneWidget);
+    expect(find.text('Tài khoản Ngân hàng (VietQR / Napas 24/7)'), findsOneWidget);
+    expect(find.text('Ví điện tử MoMo'), findsNothing);
+    expect(find.text('Cổng thanh toán VNPAY'), findsNothing);
 
     final confirm = find.textContaining('Xác nhận nạp ');
     await tester.ensureVisible(confirm);

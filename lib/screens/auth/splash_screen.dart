@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../data/app_repositories.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/app_logo.dart';
 import 'login_screen.dart';
 import 'role_router.dart';
 
@@ -46,27 +47,8 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.primaryGreen,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.flash_on,
-                size: 60,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'SportNexus',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryGreen,
-              ),
-            ),
+            // Logo đã gồm chữ "SportNexus" nên không hiện thêm dòng tên.
+            const AppLogo(size: 200),
             const SizedBox(height: 24),
             const CircularProgressIndicator(
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryGreen),

@@ -138,28 +138,27 @@ void main() {
       expect(await wallet.getBalance(), afterPay + claim.amount);
     });
 
-    test('host hủy được tới giờ chơi; từ T−48h là hủy đơn phương: mất 50% tiền sân chia đều người đã vào', () async {
+    test('host hủy được tới giờ chơi; tiền sân host hoàn theo bậc Web (7 ngày 100% / 3 ngày 80% / 48 giờ 50%)', () async {
       // Kèo 9 bắt đầu 18:00 sau 4 ngày (18/10), có 3 người vào ngoài host.
       final match = await repo.getMatch(seedId(9));
-      expect(match.hostCancelDeadline, DateTime(2026, 10, 16, 18));
-      expect(match.isLateHostCancel(clock), isFalse);
-      expect(match.isLateHostCancel(DateTime(2026, 10, 16, 18)), isTrue);
+      expect(match.hostCancelRefundPercent(clock), 80);
+      expect(match.hostCancelRefundPercent(DateTime(2026, 10, 16, 18)), 50);
+      expect(match.hostCancelRefundPercent(DateTime(2026, 10, 16, 18, 1)), 0);
       expect(match.canHostCancel(DateTime(2026, 10, 18, 17, 59)), isTrue);
       expect(match.canHostCancel(match.start), isFalse);
       expect(match.joinerCount, 3);
-      expect(match.hostLateCancelLoss, (match.courtPrice / 2).round());
-      expect(match.lateCancelCompensationPerJoiner, (match.hostLateCancelLoss / 3).round());
     });
   });
 
   group('rời kèo chưa đủ người', () {
-    test('được hoàn 100%, chỗ mở lại', () async {
+    test('hoàn cọc theo bậc thời gian còn lại (Web), chỗ mở lại', () async {
       final claim = await repo.claimSlot(seedId(1));
       await repo.confirmClaim(claim.claimId);
       final balance = await wallet.getBalance();
 
-      expect(await repo.leaveMatch(seedId(1)), claim.amount);
-      expect(await wallet.getBalance(), balance + claim.amount);
+      final refund = (claim.amount * (await repo.getMatch(seedId(1))).leaveRefundPercent(clock) / 100).round();
+      expect(await repo.leaveMatch(seedId(1)), refund);
+      expect(await wallet.getBalance(), balance + refund);
       final match = await repo.getMatch(seedId(1));
       expect(match.isMember('u-player-001'), isFalse);
       expect(match.isClaimable(clock), isTrue);
@@ -173,8 +172,9 @@ void main() {
 
       await loginAs('player@sportnexus.vn');
       final balance = await wallet.getBalance();
-      expect(await repo.leaveMatch(created.id), created.depositPerSlot);
-      expect(await wallet.getBalance(), balance + created.depositPerSlot);
+      final refund = created.leaveRefund(clock);
+      expect(await repo.leaveMatch(created.id), refund);
+      expect(await wallet.getBalance(), balance + refund);
       var match = await repo.getMatch(created.id);
       expect(match.host.userId, 'u-owner-001');
       expect(match.status(clock), LfgStatus.open);
@@ -187,13 +187,13 @@ void main() {
   });
 
   group('kèo đã chốt (đủ người)', () {
-    test('đủ người là chốt: hết nhận người; trước T−48h vẫn rời được (hoàn 100%), chỗ mở lại', () async {
+    test('đủ người là chốt: hết nhận người; trước T−48h vẫn rời được (hoàn theo bậc), chỗ mở lại', () async {
       final full = await repo.simulatePlayerJoined(seedId(3));
       expect(full.status(clock), LfgStatus.confirmed);
       expect(full.isClaimable(clock), isFalse);
       expect(clock.isBefore(full.leaveDeadline), isTrue);
 
-      expect(await repo.leaveMatch(seedId(3)), full.depositPerSlot);
+      expect(await repo.leaveMatch(seedId(3)), full.leaveRefund(clock));
       expect((await repo.getMatch(seedId(3))).isClaimable(clock), isTrue);
     });
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/strings/auth_strings.dart';
 import '../../models/app_user.dart';
 import '../../models/user_role.dart';
 import '../main/main_navigation_screen.dart';
@@ -23,17 +25,37 @@ Widget homeScreenFor(AppUser user) {
 }
 
 /// Xóa toàn bộ stack (login, OTP...) và vào màn hình chính theo role.
-/// Tài khoản chưa có SĐT (Google / Facebook) phải thêm SĐT trước, kể cả khi mở lại app.
 /// Người chơi chưa làm khảo sát phải làm trước ([OnboardingGateScreen]).
+/// Tài khoản chưa có SĐT (Google / Facebook): chỉ NHẮC bổ sung (như Web, chốt 04/12/2026), không chặn vào app.
 void goToHome(BuildContext context, AppUser user) {
-  Navigator.of(context).pushAndRemoveUntil(
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  navigator.pushAndRemoveUntil(
     MaterialPageRoute(
-      builder: (_) => user.needsPhone
-          ? const AddPhoneScreen()
-          : user.role == UserRole.player
-              ? OnboardingGateScreen(user: user)
-              : homeScreenFor(user),
+      builder: (_) => user.role == UserRole.player
+          ? OnboardingGateScreen(user: user)
+          : homeScreenFor(user),
     ),
     (_) => false,
   );
+  if (user.needsPhone && messenger != null) {
+    // Đợi màn chính dựng xong (có Scaffold) rồi mới nhắc.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!messenger.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(AuthStrings.addPhoneReminder),
+            duration: const Duration(seconds: 8),
+            action: SnackBarAction(
+              label: AuthStrings.addPhoneAction,
+              onPressed: () => navigator.push(
+                MaterialPageRoute(builder: (_) => const AddPhoneScreen()),
+              ),
+            ),
+          ),
+        );
+    });
+  }
 }

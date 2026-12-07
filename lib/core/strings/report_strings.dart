@@ -38,6 +38,7 @@ class ReportStrings {
   static const String submitReport = 'Gửi báo cáo';
   static const String reportSent = 'Đã gửi báo cáo tới Admin.';
   static const String postReportSent = 'Đã gửi báo cáo bài viết vi phạm tiêu chuẩn cộng đồng tới Admin.';
+  static const String reviewReportSent = 'Đã gửi báo cáo, Admin sẽ xem xét. Theo dõi ở mục Khiếu nại.';
   static const String commentReportSent = 'Đã gửi báo cáo bình luận vi phạm quy tắc cộng đồng tới Admin.';
   static const String matchReportSent = 'Đã gửi khiếu nại kết quả. Elo của trận sẽ chờ Admin xử lý.';
   static const String matchComplaint = 'Khiếu nại kết quả';

@@ -605,6 +605,77 @@ class ScanResult {
   }
 }
 
+/// Bước 1 "Kiểm tra" vé (POST /checkin/preview, như Web): chưa check-in, chỉ cho xem ảnh + họ tên chủ vé để
+/// đối chiếu. Nhận ra chủ vé nhưng chưa check-in được vẫn trả về với [canCheckIn] = false + [reason].
+class ScanPreview {
+  final bool canCheckIn;
+  final String? reason;
+  final String? message;
+  final String? ticketType;
+  final String? fullName;
+  final String? avatarUrl;
+  final String? facilityName;
+  final String? courtName;
+  final DateTime? start;
+  final DateTime? end;
+
+  /// Vé kèo: phe + Điểm đang giữ.
+  final String? side;
+  final int? amountHeld;
+
+  /// Vé đặt sân: người đặt (true) hay người cùng chơi (false).
+  final bool? isHost;
+  final bool? isCheckedIn;
+
+  /// Vé giải đấu.
+  final String? tournamentName;
+  final String? teamName;
+
+  const ScanPreview({
+    required this.canCheckIn,
+    this.reason,
+    this.message,
+    this.ticketType,
+    this.fullName,
+    this.avatarUrl,
+    this.facilityName,
+    this.courtName,
+    this.start,
+    this.end,
+    this.side,
+    this.amountHeld,
+    this.isHost,
+    this.isCheckedIn,
+    this.tournamentName,
+    this.teamName,
+  });
+
+  /// data: { canCheckIn, reason, ticketType, userId, fullName, avatarUrl, ticket: {...} }.
+  factory ScanPreview.fromJson(Object? data, String? message) {
+    final j = data is Map ? Map<String, dynamic>.from(data) : const <String, dynamic>{};
+    final t = j['ticket'] is Map ? Map<String, dynamic>.from(j['ticket'] as Map) : const <String, dynamic>{};
+    final held = t['amountHeld'];
+    return ScanPreview(
+      canCheckIn: j['canCheckIn'] == true,
+      reason: _str(j['reason']),
+      message: message == null || message.trim().isEmpty ? null : message,
+      ticketType: _str(j['ticketType'])?.toUpperCase(),
+      fullName: _str(j['fullName']),
+      avatarUrl: _str(j['avatarUrl']),
+      facilityName: _str(t['facilityName']),
+      courtName: _str(t['courtName']),
+      start: _date(t['startTime']),
+      end: _date(t['endTime']),
+      side: _str(t['side']),
+      amountHeld: held == null ? null : _int(held),
+      isHost: t['isHost'] is bool ? t['isHost'] as bool : null,
+      isCheckedIn: t['isCheckedIn'] is bool ? t['isCheckedIn'] as bool : null,
+      tournamentName: _str(t['tournamentName']),
+      teamName: _str(t['teamName']),
+    );
+  }
+}
+
 /// Kết quả Chủ sân hủy đơn (POST /bookings/owner/{id}/cancel).
 class OwnerCancelResult {
   /// Điểm phạt đã trừ vào Ví điểm Chủ sân.

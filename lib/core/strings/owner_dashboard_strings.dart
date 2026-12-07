@@ -25,9 +25,24 @@ class OwnerDashboardStrings {
   static String occupancySlots(int booked, int sellable) => '($booked/$sellable ca)';
   static String peakHour(int h, int n) => '🔥 Khung giờ đông nhất: ${h.toString().padLeft(2, '0')}:00 ($n đơn)';
   static const String occupancyHint = 'Ca đã có người đặt / ca mở bán';
-  static String kpiRevenue(int d) => 'Doanh thu ($d ngày)';
+  static String kpiRevenue(int d) => 'Giá trị đơn (gộp, $d ngày)';
   static String revenueSub(String online, String walkIn) => 'Online $online • Tại quầy $walkIn';
-  static const String revenueHint = 'Đơn đã thanh toán + phí hủy';
+  static const String revenueHint = 'Chưa trừ phí nền tảng, gồm cả đơn trả tại quầy';
+  // KPI thêm 27/11 (như Web)
+  static String kpiWallet(int d) => 'Thực nhận về ví ($d ngày)';
+  static String walletSub(String pending, String fee) => 'Chờ quyết toán: $pending • Phí nền tảng: $fee';
+  static const String kpiTournamentRent = 'Thuê sân giải';
+  static const String tournamentRentSub = 'Tiền thuê ca sân giải đã về ví (đã trừ phí)';
+  static const String kpiShop = 'Shop tại quầy';
+  static String shopOrders(int n) => '($n đơn)';
+  static const String shopSub = 'Tiền mặt tại quầy, không qua ví';
+  // Lý do hủy sân (28/11, như Web)
+  static const String cancelReasonsTitle = 'Lý do hủy sân';
+  static String cancelReasonsSub(int d, int n) => '$d ngày gần nhất • $n đơn bị hủy • tính theo ngày chơi';
+  static const String noCancellations = 'Không có đơn bị hủy trong kỳ.';
+  static const Map<String, String> cancelledBy = {'CUSTOMER': 'Khách', 'OWNER': 'Chủ sân', 'ADMIN': 'Admin'};
+  static String cancelCount(int n, String pct) => '$n đơn • $pct%';
+  static String cancelMoney(String refunded, String kept) => 'Tiền hoàn $refunded • Phí hủy giữ lại $kept';
 
   // Doanh thu theo ngày
   static const String revenueChart = 'Doanh thu theo ngày';

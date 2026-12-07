@@ -3,17 +3,18 @@ import 'package:flutter/material.dart';
 import '../../core/strings/owner_review_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
-import '../../data/repositories/owner_repository.dart';
 import '../../models/facility.dart';
 import '../../models/facility_review.dart';
+import '../../models/player_report.dart' show ReportTarget;
 import '../../theme/app_colors.dart';
 import '../../widgets/owner/owner_badges.dart';
 import '../../widgets/owner/owner_cancel_dialog.dart' show ownerErrorMessage;
 import '../../widgets/owner/slot_pickers.dart' show confirmOwner, showOwnerSnack;
 import '../../widgets/owner/stat_grid.dart';
+import '../../widgets/report/report_form.dart';
 
 /// Đánh giá của khách (như Web: OwnerReviews.jsx): thống kê, phân bố sao, lọc theo cơ sở / số sao / phản hồi,
-/// gửi - sửa - xóa phản hồi, phân trang. Mobile giữ thêm nút báo cáo đánh giá vi phạm.
+/// gửi - sửa - xóa phản hồi, phân trang. Báo cáo đánh giá lên Admin (FACILITY_REVIEW) như Web.
 class OwnerReviewsScreen extends StatefulWidget {
   const OwnerReviewsScreen({super.key});
 
@@ -353,7 +354,7 @@ class _DistributionCard extends StatelessWidget {
   }
 }
 
-/// Một đánh giá + phản hồi (như ReviewItem của Web) + báo cáo (mobile).
+/// Một đánh giá + phản hồi + báo cáo (như ReviewItem của Web).
 class _ReviewItem extends StatefulWidget {
   final FacilityReview review;
   final VoidCallback onChanged;
@@ -413,17 +414,11 @@ class _ReviewItemState extends State<_ReviewItem> {
   }
 
   Future<void> _report() async {
-    final updated = await showModalBottomSheet<FacilityReview>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _ReportSheet(review: widget.review),
+    final sent = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => _ReportReviewScreen(review: widget.review)),
     );
-    if (updated != null && mounted) {
-      showOwnerSnack(context, OwnerReviewStrings.reportSent);
-      widget.onChanged();
-    }
+    if (sent == true && mounted) widget.onChanged();
   }
 
   @override
@@ -586,104 +581,41 @@ class _ReviewItemState extends State<_ReviewItem> {
   }
 }
 
-class _ReportSheet extends StatefulWidget {
+/// Báo cáo đánh giá lên Admin như Web: POST /reports { targetType: FACILITY_REVIEW, targetObjectId, reason,
+/// description, evidenceImageUrls }; lý do lấy từ BE. Admin xác nhận thì đánh giá bị ẩn.
+class _ReportReviewScreen extends StatelessWidget {
   final FacilityReview review;
 
-  const _ReportSheet({required this.review});
-
-  @override
-  State<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends State<_ReportSheet> {
-  final _note = TextEditingController();
-  ReportReason _reason = ReportReason.offensive;
-  bool _sending = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    try {
-      final updated = await AppRepositories.owner.reportReview(widget.review.id, _reason, note: _note.text);
-      if (mounted) Navigator.pop(context, updated);
-    } on OwnerException catch (e) {
-      if (mounted) {
-        setState(() {
-          _sending = false;
-          _error = e.message;
-        });
-      }
-    }
-  }
+  const _ReportReviewScreen({required this.review});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                OwnerReviewStrings.reportTitle,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textMain),
-              ),
-              const SizedBox(height: 4),
-              const Text(OwnerReviewStrings.reportHint, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              const SizedBox(height: 8),
-              RadioGroup<ReportReason>(
-                groupValue: _reason,
-                onChanged: (v) => setState(() => _reason = v ?? _reason),
-                child: Column(
-                  children: [
-                    for (final r in ReportReason.values)
-                      RadioListTile<ReportReason>(
-                        value: r,
-                        title: Text(r.label),
-                        contentPadding: EdgeInsets.zero,
-                        activeColor: AppColors.primaryGreen,
-                      ),
-                  ],
-                ),
-              ),
-              TextField(
-                controller: _note,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: OwnerReviewStrings.reportNote,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
-              ],
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: _sending ? null : _send,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade600,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text(OwnerReviewStrings.sendReport, style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.white,
+        elevation: 0.5,
+        iconTheme: const IconThemeData(color: AppColors.textMain),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              OwnerReviewStrings.reportTitle,
+              style: TextStyle(color: AppColors.textMain, fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            Text(
+              OwnerReviewStrings.reportSubject(review.userName, review.facilityName),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+          ],
         ),
+      ),
+      body: ReportForm(
+        target: ReportTarget.facilityReview,
+        targetObjectId: review.id,
+        onSent: () => Navigator.pop(context, true),
       ),
     );
   }

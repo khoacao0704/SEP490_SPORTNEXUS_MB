@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/app_repositories.dart';
 import '../theme/app_colors.dart';
+import 'common/app_logo.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/profile/top_up_wallet_screen.dart';
 import '../screens/facility/facility_search_screen.dart';
@@ -223,15 +224,7 @@ class MainDrawer extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: AppColors.lightGreen,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Icon(Icons.sports_tennis, size: 16, color: AppColors.primaryGreen),
-                  ),
+                  const AppLogo(size: 28),
                   const SizedBox(width: 8),
                   // Co lại (cắt "…") khi chữ to / máy hẹp thay vì đẩy cả hàng tràn khỏi menu.
                   const Expanded(

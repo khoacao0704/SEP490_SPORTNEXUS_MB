@@ -265,31 +265,7 @@ class _BookingsViewState extends State<_BookingsView> {
     _load();
   }
 
-  void _showTicket(Booking b) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text(BookingStrings.ticketTitle, textAlign: TextAlign.center),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BookingTicketQr(booking: b),
-            const SizedBox(height: 8),
-            Text('${b.facilityName}\n${b.sportCourtLabel}\n${b.schedule}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
-            const SizedBox(height: 8),
-            const Text(
-              BookingStrings.ticketNote,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text(BookingStrings.close)),
-        ],
-      ),
-    );
-  }
+  void _showTicket(Booking b) => showBookingTicket(context, b);
 
   /// "Trả bù" ngay trên thẻ: danh sách không có người góp nên tải chi tiết đơn để biết đúng khoản còn thiếu.
   Future<void> _payRemaining(Booking b) async {

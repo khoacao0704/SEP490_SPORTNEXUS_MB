@@ -2,23 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:test1/core/strings/organizer_strings.dart';
 import 'package:test1/data/api/api_client.dart';
 import 'package:test1/data/api/api_host_tournament_repository.dart';
 import 'package:test1/data/api/token_store.dart';
-import 'package:test1/data/app_repositories.dart';
-import 'package:test1/data/mock/mock_auth_repository.dart';
-import 'package:test1/data/mock/mock_host_tournament_repository.dart';
-import 'package:test1/data/mock/mock_identity_repository.dart';
 import 'package:test1/models/organized_tournament.dart';
-import 'package:test1/models/tournament_listing.dart';
 import 'package:test1/models/tournament_management.dart';
-import 'package:test1/screens/tournament/organized_tournament_screen.dart';
 
-import '../helpers/layout_check.dart';
 
 /// Giải đấu đợt 3: người tham gia + điểm danh, mời giải nội bộ, thiếu người, nhân sự, sinh sơ đồ.
 class _FakeServer implements HttpClientAdapter {
@@ -151,159 +141,4 @@ void main() {
     });
   });
 
-  group('màn quản lý giải', () {
-    late MockHostTournamentRepository host;
-
-    setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      host = MockHostTournamentRepository(latency: Duration.zero);
-      AppRepositories.hostTournament = host;
-      AppRepositories.identity = MockIdentityRepository(latency: Duration.zero);
-      final auth = MockAuthRepository(latency: Duration.zero);
-      AppRepositories.auth = auth;
-      await auth.login('player@sportnexus.vn', 'Player@123');
-    });
-
-    Future<void> pump(WidgetTester tester, String id) async {
-      tester.view.physicalSize = const Size(1600, 8000);
-      tester.view.devicePixelRatio = 2.5;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: OrganizedTournamentScreen(tournamentId: id)));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('điểm danh (chưa đóng lệ phí thì BE chặn), xóa người, giải công khai không có ô mời', (tester) async {
-      await pump(tester, 'ht-1');
-      expect(find.text(OrganizerStrings.participantsTitle(false, 3, 8)), findsOneWidget);
-      expect(find.text(OrganizerStrings.publicNote), findsOneWidget);
-      expect(find.text(OrganizerStrings.checkedIn), findsOneWidget);
-
-      await tester.tap(find.text(OrganizerStrings.checkIn).first); // Lê Minh Tuấn, đã đóng
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.checkedInDone('Lê Minh Tuấn')), findsOneWidget);
-      expect(find.text(OrganizerStrings.checkedIn), findsNWidgets(2));
-
-      await tester.tap(find.text(OrganizerStrings.checkIn)); // Phạm Thu Hà, chưa đóng
-      await tester.pumpAndSettle();
-      expect(find.textContaining('chưa đóng lệ phí'), findsWidgets);
-
-      await tester.tap(find.byTooltip(OrganizerStrings.remove).last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(OrganizerStrings.remove).last);
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.removed('Phạm Thu Hà')), findsOneWidget);
-      expect(find.text(OrganizerStrings.participantsTitle(false, 2, 8)), findsOneWidget);
-    });
-
-    testWidgets('chốt danh sách & sinh nhánh: hỏi lại, giải sang Đang thi đấu, sơ đồ hiện "chưa điểm danh"', (tester) async {
-      await pump(tester, 'ht-1');
-      expect(find.text(OrganizerStrings.formatSummary('Loại trực tiếp', 3, false, 2)), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.generate));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.generateConfirm), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.generate).last);
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.generated), findsOneWidget);
-      expect(find.text('Đang thi đấu'), findsOneWidget);
-      expect(find.text(OrganizerStrings.bracketTitle), findsOneWidget);
-      expect(find.text('Lê Minh Tuấn (chưa điểm danh)'), findsOneWidget);
-      expect(find.text('Khoa Cao'), findsNWidgets(2)); // danh sách + sơ đồ (đã điểm danh)
-      // Đã chốt: vẫn điểm danh được, không còn xóa người.
-      expect(find.byTooltip(OrganizerStrings.remove), findsNothing);
-    });
-
-    testWidgets('giải nội bộ theo đội: tìm đội → mời → thu hồi; quá hạn thiếu người → hủy (hỏi lại)', (tester) async {
-      await pump(tester, 'ht-3');
-      expect(find.text(OrganizerStrings.shortTitle), findsOneWidget);
-      expect(find.text(OrganizerStrings.publicNote), findsNothing);
-      expect(find.text('Khoa Cao, Lê Minh Tuấn • Đã đóng lệ phí'), findsOneWidget);
-
-      await tester.enterText(find.widgetWithText(TextField, OrganizerStrings.inviteTeamHint), 'cau long');
-      await tester.pumpAndSettle();
-      expect(find.text('Cầu Lông Phú Thọ'), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.invite));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.invitedTeam), findsOneWidget);
-      expect(find.text('Cầu Lông Phú Thọ (Nguyễn Văn Nam)'), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.revoke));
-      await tester.pumpAndSettle();
-      expect(find.text(TournamentInvitationStatus.cancelled.label), findsOneWidget);
-
-      await tester.tap(find.text(OrganizerStrings.cancelRefund));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(OrganizerStrings.confirm));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.cancelRefundConfirm), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.confirm).last);
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.decided), findsOneWidget);
-      expect((await host.getDetail('ht-3')).isCancelled, isTrue);
-      expect(find.text(OrganizerStrings.shortTitle), findsNothing);
-    });
-
-    testWidgets('nhân sự: trọng tài phải tìm tài khoản; thêm, sửa, xóa', (tester) async {
-      await pump(tester, 'ht-2');
-      await tester.tap(find.text(OrganizerStrings.addStaff));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.staffNeedAccount), findsOneWidget);
-
-      await tester.enterText(find.widgetWithText(TextField, OrganizerStrings.phone), '0912345678');
-      await tester.pump();
-      await tester.tap(find.text(OrganizerStrings.find));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.accountLinked), findsOneWidget);
-      expect(find.text('Trọng Tài Minh'), findsOneWidget);
-      await tester.tap(find.text(OrganizerStrings.addStaff));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.staffAdded), findsOneWidget);
-      expect(find.text(OrganizerStrings.staffTitle(1)), findsOneWidget);
-
-      await tester.tap(find.text(OrganizerStrings.edit));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, OrganizerStrings.note), 'Sân 1');
-      await tester.tap(find.text(OrganizerStrings.save));
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.staffUpdated), findsOneWidget);
-      expect((await host.getStaff('ht-2')).single.note, 'Sân 1');
-
-      await tester.tap(find.byTooltip(OrganizerStrings.remove));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(OrganizerStrings.remove).last);
-      await tester.pumpAndSettle();
-      expect(find.text(OrganizerStrings.staffTitle(0)), findsOneWidget);
-    });
-
-    testWidgets('bố cục: giải công khai, giải nội bộ theo đội (thiếu người), sau khi sinh sơ đồ', (tester) async {
-      Future<void> scrollToEnd(WidgetTester t) async {
-        for (var i = 0; i < 16; i++) {
-          await t.drag(find.byType(Scrollable).first, const Offset(0, -400), warnIfMissed: false);
-          await t.pump(const Duration(milliseconds: 200));
-        }
-      }
-
-      await expectNoOverflow(
-        tester,
-        'Giải công khai',
-        () => const OrganizedTournamentScreen(tournamentId: 'ht-1'),
-        interact: scrollToEnd,
-      );
-      await expectNoOverflow(
-        tester,
-        'Giải nội bộ theo đội',
-        () => const OrganizedTournamentScreen(tournamentId: 'ht-3'),
-        interact: (t) async {
-          await t.enterText(find.widgetWithText(TextField, OrganizerStrings.inviteTeamHint), 'smash');
-          await settleFrames(t);
-          await scrollToEnd(t);
-        },
-      );
-      await host.generateBracket('ht-1', null);
-      await expectNoOverflow(
-        tester,
-        'Sau khi sinh sơ đồ',
-        () => const OrganizedTournamentScreen(tournamentId: 'ht-1'),
-        interact: scrollToEnd,
-      );
-    });
-  });
 }

@@ -81,11 +81,13 @@ class _LfgMatchDetailScreenState extends State<LfgMatchDetailScreen> {
     return ok == true;
   }
 
-  /// Trước T−48h: hoàn 100%. Từ T−48h (chỉ khi [LfgRepository.lateLeaveAllowed]) là bùng kèo: không hoàn,
-  /// cọc chuyển cho chủ kèo, −10 Fair Play → popup cảnh báo đỏ.
+  /// Luật Web: trước 48 giờ hoàn cọc theo bậc (7 ngày 100% / 3 ngày 80% / 48 giờ 50%, phần còn lại cho chủ kèo).
+  /// Dưới 48 giờ (chỉ khi [LfgRepository.lateLeaveAllowed]): không hoàn, cọc chuyển cho chủ kèo, −10 Fair Play →
+  /// popup cảnh báo đỏ. Không rời được trong 2 giờ cuối.
   Future<void> _leave() async {
     final m = _match!;
-    final late = m.isLateLeave(DateTime.now());
+    final now = DateTime.now();
+    final late = m.isLateLeave(now);
     final isHost = m.isHostedBy(_myId!);
     final others = m.members.where((x) => x.userId != _myId).toList()..sort((a, b) => a.joinedAt.compareTo(b.joinedAt));
     final alone = others.isEmpty;
@@ -99,10 +101,18 @@ class _LfgMatchDetailScreenState extends State<LfgMatchDetailScreen> {
         action: LfgStrings.lateLeaveConfirm,
       );
     } else {
+      final percent = alone ? 100 : m.leaveRefundPercent(now);
+      final refund = alone ? m.depositPerSlot : m.leaveRefund(now);
       reason = await confirmLfgWithReason(
         context,
         title: alone ? LfgStrings.confirmCancelTitle : LfgStrings.confirmLeaveTitle,
-        message: LfgStrings.confirmLeaveMessage(m.depositPerSlot, isHost: isHost, nextHost: others.firstOrNull?.name),
+        message: LfgStrings.confirmLeaveMessage(
+          refund,
+          percent: percent,
+          lost: m.depositPerSlot - refund,
+          isHost: isHost,
+          nextHost: others.firstOrNull?.name,
+        ),
         action: alone ? LfgStrings.cancelMatch : LfgStrings.leave,
       );
     }
@@ -113,116 +123,25 @@ class _LfgMatchDetailScreenState extends State<LfgMatchDetailScreen> {
     });
   }
 
-  /// Host không rời được (BE), chỉ hủy kèo tới giờ chơi. Mọi người luôn được hoàn 100%.
-  /// Dưới 48h (hủy đơn phương): cảnh báo gắt số giá sân bị trừ để bồi thường và −20 Fair Play.
+  /// Host không rời được (BE), chỉ hủy kèo tới giờ chơi (luật Web): người tham gia hoàn 100% + mã giảm 5%,
+  /// host hoàn tiền sân theo bậc, −10 Fair Play.
   Future<void> _hostCancel() async {
     final m = _match!;
-    final late = m.isLateHostCancel(DateTime.now());
-    final ok = late
-        ? await _confirmLateCancel(m)
-        : await _confirm(LfgStrings.confirmCancelTitle, LfgStrings.hostCancelMessage(m.courtPrice), LfgStrings.cancelMatch);
+    final percent = m.hostCancelRefundPercent(DateTime.now());
+    final ok = await _confirm(
+      LfgStrings.confirmCancelTitle,
+      LfgStrings.hostCancelMessage(
+        percent,
+        (m.courtPrice * percent / 100).round(),
+        hasJoiners: m.joinerCount > 0,
+      ),
+      LfgStrings.cancelMatch,
+    );
     if (!ok) return;
     await _run(() async {
       await AppRepositories.lfg.cancelMatch(m.id);
-      _snack(late ? LfgStrings.lateCancelledMessage(m.hostLateCancelLoss) : LfgStrings.hostCancelledMessage);
+      _snack(LfgStrings.hostCancelledMessage);
     });
-  }
-
-  Future<bool> _confirmLateCancel(LfgMatch m) async {
-    final hasJoiners = m.joinerCount > 0;
-    Widget row(String label, String value, {String? detail}) => Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textMain)),
-                    if (detail != null)
-                      Text(detail, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.red),
-                ),
-              ),
-            ],
-          ),
-        );
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 44),
-        title: const Text(
-          LfgStrings.lateCancelTitle,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                hasJoiners ? LfgStrings.lateCancelWarning : LfgStrings.lateCancelWarningNoJoiner,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textMain, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.red),
-                ),
-                child: Column(
-                  children: [
-                    if (hasJoiners) ...[
-                      row(
-                        LfgStrings.lateCancelLossLabel,
-                        '−${Formatters.vnd(m.hostLateCancelLoss)}',
-                        detail: LfgStrings.lateCancelLossDetail(m.courtPrice),
-                      ),
-                      row(
-                        LfgStrings.lateCancelCompensation(m.joinerCount),
-                        Formatters.vnd(m.lateCancelCompensationPerJoiner),
-                      ),
-                    ],
-                    row(LfgStrings.lateCancelFairPlayLabel, LfgStrings.lateCancelFairPlay),
-                  ],
-                ),
-              ),
-              if (hasJoiners) ...[
-                const SizedBox(height: 10),
-                const Text(
-                  LfgStrings.lateCancelRefundNote,
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-              ],
-            ],
-          ),
-        ),
-        actionsAlignment: MainAxisAlignment.spaceBetween,
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text(LfgStrings.lateCancelBack)),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
-            child: const Text(LfgStrings.lateCancelConfirm),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
   }
 
   /// Rút yêu cầu vào kèo đang chờ chủ kèo duyệt (chưa trừ Điểm).
@@ -850,9 +769,9 @@ class _LfgMatchDetailScreenState extends State<LfgMatchDetailScreen> {
     );
   }
 
-  /// Sau T−48h (người tham gia): BE vẫn cho rời tới giờ chơi nhưng không hoàn; bản giả lập không cho rời.
+  /// Dưới 48 giờ (người tham gia): vẫn rời được tới 2 giờ trước giờ chơi nhưng không hoàn (luật Web).
   Widget _lateActions(LfgMatch m, DateTime now) {
-    final canLateLeave = AppRepositories.lfg.lateLeaveAllowed && !m.isHostedBy(_myId!) && now.isBefore(m.start);
+    final canLateLeave = AppRepositories.lfg.lateLeaveAllowed && !m.isHostedBy(_myId!) && m.canLeave(now);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

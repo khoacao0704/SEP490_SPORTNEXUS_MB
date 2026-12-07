@@ -19,6 +19,9 @@ import 'mock_facility_data.dart';
 class MockFacilityRepository implements FacilityRepository {
   static const Duration holdDuration = Duration(minutes: 10);
 
+  /// Giữ chỗ khi đặt sân (như BE / Web): 5 phút.
+  static const Duration reserveDuration = Duration(minutes: 5);
+
   final Duration latency;
   final DateTime Function() _now;
   final List<Facility> _facilities;
@@ -62,6 +65,28 @@ class MockFacilityRepository implements FacilityRepository {
               distanceKm: query.userLocation == null ? null : GeoUtils.distanceKm(query.userLocation!, f.location),
             ))
         .toList();
+
+    // Như BE: lọc khung giờ thì chỉ giữ cơ sở còn ca trống trong ngày + khung giờ, kèm số ca trống.
+    if (query.hasTimeFilter) {
+      final date = query.date ?? _now();
+      final from = query.fromMinutes ?? 0;
+      final to = query.toMinutes ?? 24 * 60;
+      final now = _now();
+      final kept = <FacilitySearchResult>[];
+      for (final r in results) {
+        var free = 0;
+        for (final s in sport == null ? r.facility.sports : [sport]) {
+          for (final slot in await getTimeSlots(r.facility.id, s, date)) {
+            final start = slot.start.hour * 60 + slot.start.minute;
+            if (start >= from && start < to && slot.isBookable(now)) free++;
+          }
+        }
+        if (free > 0) kept.add(FacilitySearchResult(facility: r.facility, distanceKm: r.distanceKm, availableSlotCount: free));
+      }
+      results
+        ..clear()
+        ..addAll(kept);
+    }
 
     int priceOf(FacilitySearchResult r) =>
         sport == null ? r.facility.priceFrom : r.facility.offeringFor(sport)!.priceFrom;
@@ -152,7 +177,7 @@ class MockFacilityRepository implements FacilityRepository {
   }
 
   @override
-  Future<SlotHold> holdSlots(List<TimeSlot> slots) async {
+  Future<SlotHold> holdSlots(List<TimeSlot> slots, {bool reserve = false, bool isRecurring = false}) async {
     await _delay();
     if (slots.isEmpty) throw const FacilityException(FacilityStrings.noSlotSelected);
     final now = _now();
@@ -185,9 +210,26 @@ class MockFacilityRepository implements FacilityRepository {
       fresh.add(latest);
     }
 
-    final hold = _Hold('hold-${++_holdCounter}', fresh, now.add(holdDuration));
+    final hold = _Hold('hold-${++_holdCounter}', fresh, now.add(reserve ? reserveDuration : holdDuration));
     _holds.add(hold);
     return SlotHold(holdId: hold.id, slots: fresh, expiresAt: hold.expiresAt);
+  }
+
+  /// Gửi lại lượt giữ (đổi voucher / người chia tiền): gia hạn thêm [reserveDuration] như BE.
+  @override
+  Future<SlotHold> renewHold(
+    SlotHold hold, {
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool isRecurring = false,
+  }) async {
+    await _delay();
+    _purgeExpiredHolds();
+    final i = _holds.indexWhere((h) => h.id == hold.holdId);
+    if (i < 0) throw const FacilityException(FacilityStrings.holdExpired);
+    final renewed = _Hold(hold.holdId, _holds[i].slots, _now().add(reserveDuration));
+    _holds[i] = renewed;
+    return SlotHold(holdId: renewed.id, slots: renewed.slots, expiresAt: renewed.expiresAt);
   }
 
   @override

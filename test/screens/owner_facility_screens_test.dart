@@ -161,15 +161,11 @@ void main() {
     expect(find.text(OwnerSlotStrings.generateTitle), findsOneWidget);
   });
 
-  testWidgets('chi tiết cơ sở đã duyệt: có lịch tạm đóng và mở lại được', (tester) async {
+  testWidgets('chi tiết cơ sở đã duyệt: không có mục ngày tạm đóng (như Web)', (tester) async {
     final hoaLu = await AppRepositories.owner.getOwnerFacility('f-hcm-hoalu');
     await pump(tester, OwnerFacilityDetailScreen(facility: hoaLu));
-    expect(find.text('Thay mặt cỏ sân 11 người'), findsOneWidget);
-
-    await tester.tap(find.text(OwnerFacilityStrings.reopen));
-    await tester.pumpAndSettle();
-    expect(find.text(OwnerFacilityStrings.noClosures), findsOneWidget);
-    expect((await AppRepositories.owner.getOwnerFacility('f-hcm-hoalu')).closures, isEmpty);
-    expect(hoaLu.status, ApprovalStatus.approved);
+    expect(find.text(OwnerFacilityStrings.sectionClosures), findsNothing);
+    expect(find.text(OwnerFacilityStrings.addClosure), findsNothing);
+    expect(find.text('Thay mặt cỏ sân 11 người'), findsNothing);
   });
 }

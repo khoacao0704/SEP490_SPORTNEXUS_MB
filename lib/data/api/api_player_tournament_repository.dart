@@ -71,6 +71,37 @@ class ApiPlayerTournamentRepository implements PlayerTournamentRepository {
     );
   }
 
+  static String facilityTournamentsPath(String facilityId) => '/api/v1/facilities/$facilityId/tournaments';
+
+  /// GET /facilities/{id}/tournaments: mảng hoặc trang { items }.
+  @override
+  Future<List<TournamentListItem>> getFacilityTournaments(String facilityId) async {
+    final data = await _call(() => _api.get(facilityTournamentsPath(facilityId)));
+    return _maps(data is Map ? data['items'] : data).map(listItemFromApi).toList();
+  }
+
+  static const String recommendedPath = '/api/v1/recommendations/tournaments';
+
+  /// GET /recommendations/tournaments?limit → [{ tournamentId, name, sportName, facilityName, tier,
+  /// registrationDeadline, reason }].
+  @override
+  Future<List<TournamentRecommendation>> getRecommendedTournaments({int limit = 4}) async {
+    final data = await _call(() => _api.get(recommendedPath, query: {'limit': limit}));
+    return [
+      for (final m in _maps(data is Map ? data['items'] : data))
+        if ((m['tournamentId'] ?? m['id'])?.toString() case final id? when id.isNotEmpty)
+          TournamentRecommendation(
+            tournamentId: id,
+            name: m['name']?.toString() ?? '',
+            sportName: m['sportName']?.toString() ?? '',
+            facilityName: m['facilityName']?.toString() ?? '',
+            tier: TournamentTier.fromApi(m['tier']),
+            registrationDeadline: DateTime.tryParse('${m['registrationDeadline']}')?.toLocal(),
+            reason: m['reason']?.toString() ?? '',
+          ),
+    ];
+  }
+
   @override
   Future<TournamentDetails> getDetails(String tournamentId) async {
     final data = await _call(() => _api.get(detailPath(tournamentId), auth: false));

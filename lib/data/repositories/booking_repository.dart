@@ -12,6 +12,34 @@ class BookingException implements Exception {
   String toString() => 'BookingException: $message';
 }
 
+/// Một suất đã có của người dùng trùng giờ với lần đặt sắp tới (đơn đặt sân hoặc kèo LFG).
+class ScheduleConflict {
+  final bool isLfg;
+  final String facilityName;
+  final String courtName;
+  final DateTime start;
+  final DateTime end;
+
+  const ScheduleConflict({
+    required this.isLfg,
+    required this.facilityName,
+    required this.courtName,
+    required this.start,
+    required this.end,
+  });
+}
+
+/// Kết quả kiểm tra trùng giờ trước khi đặt (POST /bookings/schedule-conflicts).
+class ScheduleConflictCheck {
+  final String message;
+  final List<ScheduleConflict> conflicts;
+
+  const ScheduleConflictCheck({this.message = '', this.conflicts = const []});
+
+  bool get hasConflict => conflicts.isNotEmpty || message.isNotEmpty;
+}
+
+
 abstract class BookingRepository {
   /// false: chưa chia Điểm nhóm được — chọn chia Điểm thì UI báo "đang phát triển".
   bool get supportsSplitPayment;
@@ -40,6 +68,15 @@ abstract class BookingRepository {
 
   /// Lần đặt sân người dùng đã đặt hoặc góp Điểm: sắp diễn ra trước (gần nhất trước), đã qua sau.
   Future<List<Booking>> getMyBookings();
+
+  /// Như Web: trước mọi lần đặt sân hỏi BE người dùng đã có đơn / kèo trùng giờ chưa (không đặt, không giữ ca).
+  /// Tham số giống lúc đặt ([createBooking] / [createSplitBooking]). Lỗi kiểm tra ném [BookingException].
+  Future<ScheduleConflictCheck> checkScheduleConflicts({
+    required List<TimeSlot> slots,
+    List<String> participantIds = const [],
+    String? voucherId,
+    bool recurring = false,
+  });
 
   /// Người đặt hủy: hoàn theo bậc [BookingCancelPolicy] (7 ngày 100%, 3 ngày 80%, 48 giờ 50%, dưới 48 giờ 0%);
   /// chia Điểm nhóm: mọi người cùng một %, chia theo phần đã góp; còn chờ góp thì luôn hoàn đủ.

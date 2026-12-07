@@ -21,7 +21,10 @@ enum _AvatarAction { camera, gallery, remove }
 class EditProfileScreen extends StatefulWidget {
   final AppUser user;
 
-  const EditProfileScreen({super.key, required this.user});
+  /// Hồ sơ chủ sân (như Web): chỉ sửa họ tên + ảnh; tên đăng nhập, email chỉ xem; không có giới thiệu, đổi SĐT.
+  final bool ownerMode;
+
+  const EditProfileScreen({super.key, required this.user, this.ownerMode = false});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -30,7 +33,6 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: widget.user.fullName);
-  late final _usernameController = TextEditingController(text: widget.user.username);
   late final _bioController = TextEditingController(text: widget.user.bio);
   late AppUser _user = widget.user;
   bool _saving = false;
@@ -39,7 +41,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _usernameController.dispose();
     _bioController.dispose();
     super.dispose();
   }
@@ -65,17 +66,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<void> _saveName() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_nameController.text.trim() == _user.fullName &&
-        _usernameController.text.trim() == _user.username &&
-        _bioController.text.trim() == _user.bio) {
+    if (_nameController.text.trim() == _user.fullName && _bioController.text.trim() == _user.bio) {
       Navigator.pop(context);
       return;
     }
     setState(() => _saving = true);
     try {
-      _user = await AppRepositories.auth.updateProfile(
+      _user = widget.ownerMode
+          ? await AppRepositories.auth.updateFullName(_nameController.text)
+          : await AppRepositories.auth.updateProfile(
         fullName: _nameController.text,
-        username: _usernameController.text,
         bio: _bioController.text,
       );
     } on AuthException catch (e) {
@@ -196,19 +196,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
               ),
-              const SizedBox(height: 16),
-              AuthTextField(
-                label: ProfileStrings.usernameLabel,
-                hint: ProfileStrings.usernameLabel,
-                controller: _usernameController,
-                validator: Validators.username,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.username],
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text(ProfileStrings.usernameNote, style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              ),
+              if (widget.ownerMode) ...[
+                const SizedBox(height: 16),
+                _readOnly(ProfileStrings.usernameLabel, _user.username, Icons.alternate_email),
+                _readOnly(ProfileStrings.emailLabel, _user.email, Icons.email_outlined),
+              ] else ...[
               const SizedBox(height: 16),
               TextFormField(
                 controller: _bioController,
@@ -225,6 +217,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              _readOnly(ProfileStrings.usernameLabel, _user.username, Icons.alternate_email),
               _readOnly(
                 ProfileStrings.phoneLabel,
                 _user.phone,
@@ -239,6 +232,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ProfileStrings.lockedFieldsNote,
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
               ),
+              ],
               const SizedBox(height: 24),
               AuthPrimaryButton(
                 label: ProfileStrings.save,
