@@ -1,6 +1,6 @@
 import '../../core/constants/lfg_rules.dart';
 import '../../core/strings/lfg_strings.dart';
-import '../../models/booking.dart' show CancelReason;
+import '../../models/booking.dart' show CancelReason, PlayerLookup;
 import '../../models/facility.dart';
 import '../../models/geo_point.dart';
 import '../../models/lfg_match.dart';
@@ -21,7 +21,8 @@ import 'api_facility_repository.dart';
 ///   ở PENDING, chưa bị giữ Điểm; chủ kèo duyệt (giữ Điểm, vào kèo) / từ chối; chủ kèo loại được người đã vào
 ///   (hoàn 100%, mở lại 1 suất). Chủ kèo sửa được số người cần tìm, trình độ, mô tả, chế độ duyệt (PUT /lfgs/{id}).
 /// - Rời / hủy kèo theo Web (chốt 04/12/2026): rời kèo phải có lý do; hoàn cọc theo bậc 7 ngày 100% / 3 ngày 80% /
-///   48 giờ 50% (phần còn lại chuyển cho host); dưới 48 giờ không hoàn và −10 Fair Play; không rời trong 2 giờ cuối.
+///   48 giờ 50% (phần còn lại chuyển cho host); dưới 48 giờ không hoàn và −10 Fair Play; rời được tới trước giờ chơi
+///   (08/12/2026, bỏ chặn 2 giờ cuối; đã check-in thì BE chặn).
 ///   Host không rời, chỉ hủy kèo: người tham gia hoàn 100% + mã giảm 5%, host hoàn tiền sân theo bậc, −10 Fair Play.
 /// - BE đã bỏ vote hủy kèo (/cancel-requests) từ 20/11/2026.
 /// - BE chưa có: giữ chỗ khi Flash Claim (app đếm 10 phút trên máy, vào kèo + trừ Điểm ở bước xác nhận),
@@ -222,7 +223,13 @@ class ApiLfgRepository implements LfgRepository {
     String? hostTeamId,
     int? sideSize,
     bool requireApproval = false,
+    List<PlayerLookup> friends = const [],
   }) async {
+    // Người đi cùng chỉ có ở kèo cá nhân (BE: kèo đội gửi friendIds → 400).
+    final companions = hostTeamId == null ? friends : const <PlayerLookup>[];
+    if (companions.length > LfgRules.maxCompanions(format.totalSlots)) {
+      throw LfgException(LfgStrings.companionLimit(LfgRules.maxCompanions(format.totalSlots)));
+    }
     final slots = [...hold.slots]..sort((a, b) => a.start.compareTo(b.start));
     if (slots.isEmpty || slots.length > maxSlotsPerMatch) throw const LfgException(LfgStrings.singleSlotOnly);
     // Nhiều ca: phải liên tiếp trên cùng một sân con (BE gộp từ ca đầu theo numberOfSlots).
@@ -243,7 +250,13 @@ class ApiLfgRepository implements LfgRepository {
           'courtSlotId': slot.id,
           if (slots.length > 1) 'numberOfSlots': slots.length,
           // Kèo đội: BE tự tính số chỗ (2×sideSize − 1) và giá mỗi người (giá sân ÷ 2×sideSize).
-          if (hostTeamId == null) 'slotsNeeded': format.totalSlots - 1,
+          // Kèo cá nhân: slotsNeeded = số người lạ cần tìm (không tính chủ kèo và người đi cùng; BE cộng lại).
+          if (hostTeamId == null) 'slotsNeeded': LfgRules.slotsToFind(format.totalSlots, companions.length),
+          // Người đi cùng: chủ kèo trả hộ (PAYER) → vào kèo ngay, có vé QR (như Web).
+          if (companions.isNotEmpty) ...{
+            'friendIds': [for (final f in companions) f.id],
+            'friendPayMode': 'PAYER',
+          },
           if (hostTeamId != null) ...{'hostTeamId': hostTeamId, 'sideSize': sideSize},
           // Như Web: kèo vợt gửi số người mỗi phe (Đơn 1, Đôi 2) → người nhận suất chọn được phe A / B.
           if (hostTeamId == null && format != LfgFormat.teamVsTeam) 'sideSize': format.totalSlots ~/ 2,

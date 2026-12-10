@@ -7,9 +7,8 @@ import '../../models/tournament.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/tournament/tournament_card.dart';
 import 'owner_tournament_detail_screen.dart';
-import 'tournament_form_screen.dart';
 
-/// Giải do Chủ sân tổ chức, nút tạo giải mới.
+/// Giải do Chủ sân tổ chức (chỉ xem; tạo giải làm trên Web).
 class OwnerTournamentsScreen extends StatefulWidget {
   const OwnerTournamentsScreen({super.key});
 
@@ -48,14 +47,6 @@ class _OwnerTournamentsScreenState extends State<OwnerTournamentsScreen> {
     _load();
   }
 
-  Future<void> _create() async {
-    final created = await Navigator.push<Tournament>(
-      context,
-      MaterialPageRoute(builder: (_) => const TournamentFormScreen()),
-    );
-    if (created != null && mounted) await _open(created);
-  }
-
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -69,14 +60,6 @@ class _OwnerTournamentsScreenState extends State<OwnerTournamentsScreen> {
           OwnerTournamentStrings.title,
           style: TextStyle(color: AppColors.textMain, fontWeight: FontWeight.bold, fontSize: 18),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'create-tournament',
-        onPressed: _create,
-        backgroundColor: AppColors.primaryGreen,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text(OwnerTournamentStrings.create),
       ),
       body: RefreshIndicator(
         onRefresh: _load,

@@ -13,6 +13,7 @@ import 'package:test1/data/api/token_store.dart';
 import 'package:test1/data/repositories/lfg_repository.dart';
 import 'package:test1/data/session_store.dart';
 import 'package:test1/models/app_user.dart';
+import 'package:test1/models/booking.dart' show PlayerLookup;
 import 'package:test1/models/facility.dart';
 import 'package:test1/models/lfg_match.dart';
 import 'package:test1/models/player_survey.dart';
@@ -608,5 +609,75 @@ void main() {
 
     server.ok('GET', ApiLfgRepository.bookingTicketPath('b-c1'), 'TICKET_b-c1_u-host_123');
     expect(await repo.getTicketCode(m, 'u-host'), 'TICKET_b-c1_u-host_123');
+  });
+
+  test('tạo kèo có người đi cùng (như Web 08/12): gửi friendIds + PAYER, slotsNeeded trừ người đi cùng; quá số bị chặn',
+      () async {
+    final start = DateTime.now().add(const Duration(days: 3));
+    final s1 = TimeSlot(
+      id: 's1',
+      facilityId: 'f1',
+      sport: Sport.badminton,
+      courtName: 'Sân 1',
+      start: start,
+      end: start.add(const Duration(hours: 2)),
+      price: 200000,
+      isAvailable: true,
+    );
+    final facility = Facility(
+      id: 'f1',
+      name: 'X',
+      address: '',
+      city: '',
+      district: '',
+      location: Facility.noLocation,
+      offerings: const [],
+      rating: 0,
+      reviewCount: 0,
+      imageUrls: const [],
+      openTime: '06:00',
+      closeTime: '22:00',
+      phone: '',
+    );
+    server.routes['POST ${ApiLfgRepository.feedPath}'] = (
+      201,
+      {'statusCode': 201, 'message': 'OK', 'data': _card(hostId: _me)},
+    );
+    const friend = PlayerLookup(id: 'u-friend', fullName: 'Nguyễn An', phoneMasked: '******1111');
+    await repo.createMatch(
+      hold: SlotHold(holdId: 'h', slots: [s1], expiresAt: start),
+      facility: facility,
+      format: LfgFormat.doubles,
+      friends: const [friend],
+    );
+    expect(server.requests.last.data, {
+      'courtSlotId': 's1',
+      'slotsNeeded': 2, // 4 người − chủ kèo − 1 người đi cùng
+      'friendIds': ['u-friend'],
+      'friendPayMode': 'PAYER',
+      'sideSize': 2,
+    });
+
+    // Không có người đi cùng: không gửi friendIds.
+    await repo.createMatch(hold: SlotHold(holdId: 'h', slots: [s1], expiresAt: start), facility: facility, format: LfgFormat.doubles);
+    expect((server.requests.last.data as Map).containsKey('friendIds'), isFalse);
+    expect((server.requests.last.data as Map)['slotsNeeded'], 3);
+
+    // Ghép 4 chỉ mang tối đa 2 người (luôn còn 1 suất tìm người lạ).
+    final calls = server.requests.length;
+    await expectLater(
+      repo.createMatch(
+        hold: SlotHold(holdId: 'h', slots: [s1], expiresAt: start),
+        facility: facility,
+        format: LfgFormat.doubles,
+        friends: const [
+          friend,
+          PlayerLookup(id: 'u-b', fullName: 'B', phoneMasked: ''),
+          PlayerLookup(id: 'u-c', fullName: 'C', phoneMasked: ''),
+        ],
+      ),
+      throwsA(isA<LfgException>().having((e) => e.message, 'message', LfgStrings.companionLimit(2))),
+    );
+    expect(server.requests.length, calls);
   });
 }

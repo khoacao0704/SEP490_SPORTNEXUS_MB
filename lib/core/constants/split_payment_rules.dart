@@ -9,9 +9,6 @@ class SplitPaymentRules {
   /// Hết giờ mà chưa đủ thì hủy đặt sân và hoàn đủ cho những người đã trả.
   static const Duration window = Duration(minutes: 30);
 
-  /// Chia tiền bằng cách mời bạn (như Web / BE): tối đa 8 người = người đặt + [maxInvitees] bạn.
-  static const int maxInvitees = 7;
-
   /// Phần của mỗi người nhận link: giá sân chia đều, làm tròn lên 1.000đ.
   static int shareAmount(int total, int parts) => ((total / parts) / 1000).ceil() * 1000;
 

@@ -47,7 +47,7 @@ class MockFacilityRepository implements FacilityRepository {
     final sport = query.sport;
 
     final results = _facilities
-        .where((f) => f.city == query.city)
+        .where((f) => query.city.isEmpty || f.city == query.city) // city rỗng = mọi tỉnh (tìm theo tên)
         .where((f) => query.district == null || f.district == query.district)
         .where((f) => sport == null || f.offeringFor(sport) != null)
         .where((f) =>

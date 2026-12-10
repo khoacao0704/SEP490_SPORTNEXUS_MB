@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/constants/lfg_rules.dart';
 import '../../core/constants/vietnam_cities.dart';
@@ -6,7 +8,9 @@ import '../../core/strings/lfg_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
 import '../../data/preferred_city.dart';
+import '../../data/session_store.dart';
 import '../../data/repositories/facility_repository.dart';
+import '../../models/booking.dart' show PlayerLookup;
 import '../../models/court_type.dart';
 import '../../models/facility.dart';
 import '../../models/facility_search.dart';
@@ -16,6 +20,7 @@ import '../../models/sport.dart';
 import '../../models/team.dart';
 import '../../models/time_slot.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/booking/invite_by_phone.dart';
 import '../../widgets/facility/court_type_selector.dart';
 import '../../widgets/facility/slot_picker.dart';
 import '../../widgets/facility/sport_icon.dart';
@@ -89,7 +94,10 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
   }
 
   void _selectFormat(LfgFormat f) {
-    setState(() => _format = f);
+    setState(() {
+      _format = f;
+      _trimCompanions();
+    });
     if (_isTeamMatch) _loadTeams();
   }
 
@@ -185,6 +193,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
       if (_dates.contains(day)) _date = day;
     }
     _start();
+    _loadMe();
     if (_isTeamMatch) _loadTeams();
   }
 
@@ -223,7 +232,39 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
   @override
   void dispose() {
     _noteController.dispose();
+    _facilitySearch.dispose();
+    _searchDebounce?.cancel();
     super.dispose();
+  }
+
+  // ---- Tìm cơ sở theo tên (như Web): gõ tới đâu lọc tới đó, đang tìm thì bỏ giới hạn khu vực ----
+  final _facilitySearch = TextEditingController();
+  Timer? _searchDebounce;
+  String get _facilityQuery => _facilitySearch.text.trim();
+
+  void _onFacilitySearchChanged(String _) {
+    setState(() {}); // nút xóa + ẩn / hiện bộ lọc khu vực
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _loadFacilities();
+    });
+  }
+
+  // ---- Người đi cùng (kèo cá nhân, khi tạo mới; chủ kèo trả hộ như Web) ----
+  final List<PlayerLookup> _companions = [];
+  String? _myId;
+
+  int get _maxCompanions => _isTeamMatch ? 0 : LfgRules.maxCompanions(_format.totalSlots);
+
+  /// Đổi sang thể thức nhỏ hơn thì cắt bớt danh sách đi cùng (như Web).
+  void _trimCompanions() {
+    final max = _maxCompanions;
+    if (_companions.length > max) _companions.removeRange(max, _companions.length);
+  }
+
+  Future<void> _loadMe() async {
+    final me = await SessionStore.readUser();
+    if (mounted) setState(() => _myId = me?.id);
   }
 
   /// Các ngày có thể có khung giờ hợp lệ: từ ngày chứa mốc +48 giờ tới ngày chứa mốc +5 ngày.
@@ -265,10 +306,18 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
       _slots = [];
       _slot = null;
     });
+    final keyword = _facilityQuery;
     try {
-      final results = await AppRepositories.facility
-          .searchFacilities(FacilitySearchQuery(city: _city, district: _district, sport: _sport, sort: FacilitySort.rating));
-      if (!mounted) return;
+      // Đang tìm theo tên: bỏ giới hạn tỉnh / quận (như Web).
+      final results = await AppRepositories.facility.searchFacilities(FacilitySearchQuery(
+        city: keyword.isEmpty ? _city : '',
+        district: keyword.isEmpty ? _district : null,
+        keyword: keyword,
+        sport: _sport,
+        sort: FacilitySort.rating,
+      ));
+      // Kết quả cũ về sau khi người dùng đã gõ tiếp: bỏ.
+      if (!mounted || keyword != _facilityQuery) return;
       setState(() {
         // Team vs Team: chỉ những cơ sở có loại sân đúng số người mỗi đội.
         _facilities = results
@@ -315,6 +364,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
       _courtType = _courtTypesFor(sport).first;
       _sideSize = _defaultSideSize();
       _team = null;
+      _trimCompanions();
     });
     if (_isTeamMatch) _loadTeams();
     _loadFacilities();
@@ -392,7 +442,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
             start: slot.start,
             end: chain.last.end,
           ),
-          amount: AppRepositories.lfg.createCost(price, _format),
+          amount: _createAmount(price),
           amountLabel: AppRepositories.lfg.hostPaysCourt ? LfgStrings.amountToPayCourt : LfgStrings.amountToPay,
           expiresAt: hold.expiresAt,
           onConfirm: () => AppRepositories.lfg.createMatch(
@@ -403,6 +453,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
             skillLevel: _skill,
             hostTeamId: _isTeamMatch ? team?.id : null,
             sideSize: _isTeamMatch ? _sideSize : null,
+            friends: _isTeamMatch ? const [] : List.of(_companions),
           ),
           onRelease: () => AppRepositories.lfgFacility.releaseHold(hold.holdId),
         ),
@@ -514,6 +565,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
                 : LfgStrings.depositExplain(_format.label, _format.totalSlots, _format.isTeam),
             style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
+          if (!_isTeamMatch) ..._buildCompanions(slot),
           if (!_courtType.isStandard) ...[
             const SizedBox(height: 18),
             _title(LfgStrings.stepTeamSize),
@@ -543,7 +595,32 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
           ],
           const SizedBox(height: 18),
           _title(LfgStrings.stepFacility),
-          if (AppRepositories.lfgFacility.supportsAreaFilter)
+          TextField(
+            controller: _facilitySearch,
+            onChanged: _onFacilitySearchChanged,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: LfgStrings.facilitySearchHint,
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.white,
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _facilityQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () {
+                        _facilitySearch.clear();
+                        _searchDebounce?.cancel();
+                        _loadFacilities();
+                      },
+                    ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Đang tìm theo tên thì bỏ giới hạn khu vực (như Web) nên ẩn bộ lọc tỉnh / quận.
+          if (AppRepositories.lfgFacility.supportsAreaFilter && _facilityQuery.isEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -661,14 +738,27 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
     if (_loadingFacilities) {
       return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
     }
+    final query = _facilityQuery;
     if (_facilities.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Text(LfgStrings.noFacilities, style: TextStyle(color: AppColors.textSecondary)),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          query.isEmpty ? LfgStrings.noFacilities : LfgStrings.facilitySearchEmpty(query),
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
       );
     }
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (query.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              LfgStrings.facilitySearchCount(_facilities.length),
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+          ),
         for (final f in _facilities)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -728,6 +818,72 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
     );
   }
 
+  /// Số Điểm chủ kèo trả khi tạo. Chủ kèo trả toàn bộ giá sân (BE) thì không đổi theo người đi cùng;
+  /// cách cọc (giả lập) thì cộng thêm phần cọc của từng người đi cùng (chủ kèo trả hộ).
+  int _createAmount(int courtPrice) {
+    final repo = AppRepositories.lfg;
+    final base = repo.createCost(courtPrice, _format);
+    if (repo.hostPaysCourt || _isTeamMatch) return base;
+    return base + LfgRules.depositPerSlot(courtPrice, _format.totalSlots) * _companions.length;
+  }
+
+  /// Người đi cùng (như Web): nhập SĐT tài khoản SportNexus → Thêm; tối đa tổng người − 2; dòng tóm tắt số suất
+  /// và giá dự kiến mỗi người (giá sân ÷ tổng người, như BE).
+  List<Widget> _buildCompanions(TimeSlot? slot) {
+    final total = _format.totalSlots;
+    final max = _maxCompanions;
+    final have = 1 + _companions.length;
+    return [
+      const SizedBox(height: 18),
+      _title(LfgStrings.companionsTitle),
+      if (max <= 0)
+        Text(LfgStrings.companionLimit(max), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary))
+      else if (_companions.length < max)
+        InviteByPhoneField(
+          excludeIds: {for (final c in _companions) c.id},
+          duplicateMessage: LfgStrings.companionDuplicate,
+          selfId: _myId,
+          selfMessage: LfgStrings.companionIsSelf,
+          onFound: (p) => setState(() {
+            if (_companions.length < _maxCompanions) _companions.add(p);
+          }),
+        )
+      else
+        Text(LfgStrings.companionLimit(max), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      if (_companions.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final c in _companions)
+              InputChip(
+                label: Text(
+                  [c.fullName, c.phoneMasked].where((s) => s.isNotEmpty).join(' · '),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onDeleted: () => setState(() => _companions.remove(c)),
+                backgroundColor: AppColors.lightGreen,
+                side: BorderSide.none,
+              ),
+          ],
+        ),
+      ],
+      const SizedBox(height: 6),
+      Text(
+        LfgStrings.companionsSummary(total, have, LfgRules.slotsToFind(total, _companions.length)),
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMain),
+      ),
+      if (_companions.isNotEmpty)
+        Text(LfgStrings.companionsPay(_companions.length), style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      if (slot != null)
+        Text(
+          LfgStrings.pricePerPersonEstimate(LfgRules.pricePerPerson(_chainPrice, total), total),
+          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+    ];
+  }
+
   Widget _buildSlotCount() {
     final available = _chainAvailable.length;
     final max = AppRepositories.lfg.maxSlotsPerMatch;
@@ -768,7 +924,7 @@ class _CreateLfgMatchScreenState extends State<CreateLfgMatchScreen> {
   }
 
   Widget _buildBottomBar(TimeSlot slot) {
-    final deposit = AppRepositories.lfg.createCost(_chainPrice, _format);
+    final deposit = _createAmount(_chainPrice);
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),

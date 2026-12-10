@@ -66,10 +66,10 @@ void main() {
     expect(find.text(ReportStrings.pickReason), findsOneWidget);
 
     await tester.tap(find.text('Lý do khác'));
-    await tester.enterText(find.byType(TextField), 'ngắn');
+    await tester.enterText(find.byType(TextField), '   ');
     await tester.tap(find.widgetWithText(ElevatedButton, ReportStrings.submitComplaint));
     await tester.pumpAndSettle();
-    expect(find.text(ReportStrings.descriptionTooShort), findsOneWidget);
+    expect(find.text(ReportStrings.descriptionRequired), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Sân bị trùng giờ, phải chờ 30 phút mới được vào');
     await tester.tap(find.widgetWithText(ElevatedButton, ReportStrings.submitComplaint));

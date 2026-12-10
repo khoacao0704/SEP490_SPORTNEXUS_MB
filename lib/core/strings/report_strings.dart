@@ -17,7 +17,7 @@ class ReportStrings {
   static const String bookingLabel = 'Đơn đặt sân liên quan';
   static const String bookingHint = '-- Chọn đơn đặt sân --';
   static const String noBookings = 'Bạn chưa có đơn đặt sân nào để khiếu nại.';
-  static const String descriptionLabel = 'Mô tả chi tiết sự việc (tối thiểu 10 ký tự)';
+  static const String descriptionLabel = 'Mô tả chi tiết sự việc *';
   static const String descriptionHint =
       'Mô tả cụ thể thời gian, địa điểm, sự việc đã xảy ra để BQT SportNexus xử lý và hỗ trợ kịp thời...';
   static String evidenceLabel(int max) => 'Ảnh bằng chứng (không bắt buộc, tối đa $max)';
@@ -77,7 +77,7 @@ class ReportStrings {
   static const String retry = 'Thử lại';
   static const String pickReason = 'Vui lòng chọn lý do khiếu nại!';
   static const String pickBooking = 'Vui lòng chọn đơn đặt sân cần khiếu nại!';
-  static const String descriptionTooShort = 'Vui lòng nhập mô tả khiếu nại tối thiểu 10 ký tự!';
+  static const String descriptionRequired = 'Vui lòng nhập mô tả sự việc.';
   static const String uploadError = 'Không tải ảnh lên được.';
   static const String sendError = 'Không thể gửi khiếu nại. Vui lòng thử lại.';
   static const String duplicateOpen = 'Đơn này đã có khiếu nại đang chờ xử lý.';

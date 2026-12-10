@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test1/core/constants/booking_rules.dart';
-import 'package:test1/core/constants/split_payment_rules.dart';
 import 'package:test1/core/services/location_service.dart';
 import 'package:test1/core/strings/booking_strings.dart';
 import 'package:test1/core/strings/facility_strings.dart';
@@ -124,11 +123,10 @@ void main() {
     hold: hold,
   );
 
-  test('B1/B3/B4: giữ chỗ đặt sân 5 phút; tối đa 24 ca mỗi lần đặt; chia tiền tối đa 7 bạn', () {
+  test('B1/B3/B4: giữ chỗ đặt sân 5 phút; tối đa 24 ca mỗi lần đặt', () {
     expect(MockFacilityRepository.reserveDuration, const Duration(minutes: 5));
     expect(BookingLimits.maxSlotsPerBooking, 24);
     expect(BookingStrings.tooManySlots(30), contains('30 ca'));
-    expect(SplitPaymentRules.maxInvitees, 7);
   });
 
   testWidgets(

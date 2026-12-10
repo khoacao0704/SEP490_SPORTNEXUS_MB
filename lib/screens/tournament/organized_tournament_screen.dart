@@ -184,7 +184,9 @@ class _OrganizedTournamentScreenState extends State<OrganizedTournamentScreen> {
           onHeldCourts: (names) {
             if (mounted && names.length != _heldCourts.length) setState(() => _heldCourts = names);
           },
-        ),
+        )
+      else if (t.isPendingApproval)
+        scheduleEmptyCard(),
       if (!t.isOpen && !t.isPendingApproval && !t.isRejected)
         TournamentStandingsSection(key: ValueKey('standings-${t.status}'), tournamentId: t.id),
       if (t.isOrganizer)

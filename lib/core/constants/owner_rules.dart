@@ -38,3 +38,15 @@ class ListingFeeRules {
 
   static int feeFor(int revenue) => (revenue * percent / 100).round();
 }
+
+/// Luật sân con và ca sân (BE 08/12/2026, Web e48f5e0): giá phải > 0 và không quá [maxPrice];
+/// thời lượng ca chỉ 30 / 60 / 90 / 120 phút (giá trị khác BE trả 400).
+class CourtRules {
+  CourtRules._();
+
+  static const int maxPrice = 100000000;
+  static const List<int> slotMinuteOptions = [30, 60, 90, 120];
+
+  static bool validPrice(int? price) => price != null && price > 0 && price <= maxPrice;
+  static bool validSlotMinutes(int? minutes) => minutes != null && slotMinuteOptions.contains(minutes);
+}

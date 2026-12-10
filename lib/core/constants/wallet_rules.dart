@@ -5,6 +5,10 @@
 class WalletRules {
   WalletRules._();
 
+  /// Player đổi Điểm ra tiền: TẠM TẮT như Web (PLAYER_CAN_WITHDRAW = false, 08/12/2026). Màn và code rút giữ nguyên,
+  /// chỉ ẩn nút "Đổi ra tiền"; bật lại thì đổi thành true. Không ảnh hưởng ví Chủ sân.
+  static const bool playerCanWithdraw = false;
+
   static const int minWithdrawal = 50000;
   static const int withdrawalFee = 0;
 

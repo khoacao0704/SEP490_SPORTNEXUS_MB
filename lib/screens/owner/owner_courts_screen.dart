@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/constants/owner_rules.dart';
 import '../../core/strings/owner_slot_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
@@ -197,7 +198,7 @@ class _OwnerCourtsScreenState extends State<OwnerCourtsScreen> {
 
   Future<void> _saveZonePrice(_Zone zone) async {
     final price = int.tryParse(_zonePrices[zone.id]?.text.trim() ?? '');
-    if (price == null || price < 0) {
+    if (!CourtRules.validPrice(price)) {
       showOwnerSnack(context, OwnerSlotStrings.errPrice, error: true);
       return;
     }
@@ -208,7 +209,7 @@ class _OwnerCourtsScreenState extends State<OwnerCourtsScreen> {
         for (final c in changed) {
           await AppRepositories.owner.updateCourt(_facilityId, c, c.toInput().copyWith(defaultPrice: price));
         }
-      }, success: OwnerSlotStrings.zonePriceSaved(zone.name, price));
+      }, success: OwnerSlotStrings.zonePriceSaved(zone.name, price!));
     } catch (_) {
       await _reload();
       return;
@@ -542,11 +543,12 @@ class _OwnerCourtsScreenState extends State<OwnerCourtsScreen> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: DropdownButton<int?>(
-                      value: c.slotMinutes,
+                      // Thời lượng cũ (45, 150…) hiện "Theo môn" như Web.
+                      value: CourtRules.validSlotMinutes(c.slotMinutes) ? c.slotMinutes : null,
                       isExpanded: true,
                       items: [
                         DropdownMenuItem(value: null, child: Text(OwnerSlotStrings.bySport(c.effectiveSlotMinutes))),
-                        for (final m in {...OwnerSlotStrings.slotMinuteOptions, ?c.slotMinutes})
+                        for (final m in OwnerSlotStrings.slotMinuteOptions)
                           DropdownMenuItem(value: m, child: Text(OwnerSlotStrings.minutes(m))),
                       ],
                       onChanged: _busy == null ? (v) => _changeSlotMinutes(c, v) : null,

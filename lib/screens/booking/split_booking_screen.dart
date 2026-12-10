@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../core/constants/split_payment_rules.dart';
 import '../../core/strings/booking_strings.dart';
 import '../../core/strings/split_payment_strings.dart';
 import '../../core/utils/formatters.dart';
@@ -263,10 +262,7 @@ class _SplitBookingScreenState extends State<SplitBookingScreen> {
                   child: Text(SplitPaymentStrings.payMyShare(b.myShare), style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ),
-            if (isHost &&
-                unpaid.isNotEmpty &&
-                !someoneElsePaid &&
-                b.participants.where((p) => p.userId != b.bookerId).length < SplitPaymentRules.maxInvitees)
+            if (isHost && unpaid.isNotEmpty && !someoneElsePaid)
               TextButton.icon(
                 onPressed: _busy ? null : () => _inviteMore(b),
                 icon: const Icon(Icons.person_add_alt_1, color: AppColors.primaryGreen),

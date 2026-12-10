@@ -22,8 +22,6 @@ class ReportException implements Exception, CodedError {
 
 /// Khiếu nại đơn đặt sân / báo cáo người chơi phía Player (như Trung tâm Trợ giúp & Khiếu nại của Web).
 abstract class ReportRepository {
-  /// Mô tả tối thiểu (như Web).
-  static const int minDescription = 10;
   static const int maxDescription = 2000;
   static const int maxImages = 5;
 

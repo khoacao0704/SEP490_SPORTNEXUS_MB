@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/owner_rules.dart';
 import '../../core/strings/owner_slot_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
@@ -758,17 +759,17 @@ class _GenerateCardState extends State<_GenerateCard> {
     if (_open != null && _close != null && _close!.compareTo(_open!) <= 0) return fail(OwnerSlotStrings.errHourOrder);
     final durationText = _duration.text.trim();
     final duration = durationText.isEmpty ? null : int.tryParse(durationText);
-    if (durationText.isNotEmpty && (duration == null || duration < 15 || duration > 480)) return fail(OwnerSlotStrings.errDuration);
+    if (durationText.isNotEmpty && !CourtRules.validSlotMinutes(duration)) return fail(OwnerSlotStrings.errDuration);
     final priceText = _price.text.trim();
     final price = priceText.isEmpty ? null : int.tryParse(priceText);
-    if (priceText.isNotEmpty && price == null) return fail(OwnerSlotStrings.errSlotPrice);
+    if (priceText.isNotEmpty && !CourtRules.validPrice(price)) return fail(OwnerSlotStrings.errSlotPrice);
     final rules = <SlotPriceRule>[];
     for (var i = 0; i < _rules.length; i++) {
       final r = _rules[i];
       if (r.start == null || r.end == null || r.end!.compareTo(r.start!) <= 0) return fail(OwnerSlotStrings.errRuleTime(i + 1));
       final p = int.tryParse(r.price.text.trim());
-      if (p == null || p < 0) return fail(OwnerSlotStrings.errRulePrice(i + 1));
-      rules.add(SlotPriceRule(daysOfWeek: r.days, startTime: r.start!, endTime: r.end!, price: p));
+      if (!CourtRules.validPrice(p)) return fail(OwnerSlotStrings.errRulePrice(i + 1));
+      rules.add(SlotPriceRule(daysOfWeek: r.days, startTime: r.start!, endTime: r.end!, price: p!));
     }
     setState(() => _busy = true);
     try {

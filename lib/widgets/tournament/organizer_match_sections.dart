@@ -38,6 +38,13 @@ String _sideName(String name) => name == BracketMatch.unknownSide ? MatchStrings
 
 // ======================= Lịch sân & lịch thi đấu (chỉ xem) =======================
 
+/// Khung lịch khi giải chưa thể có lịch (đang chờ duyệt): chỉ báo "Tạm thời chưa có lịch đấu".
+Widget scheduleEmptyCard() => _card(const [
+      Text(MatchStrings.scheduleTitle, style: _titleStyle),
+      SizedBox(height: 8),
+      Text(MatchStrings.scheduleEmpty, style: _mutedStyle),
+    ]);
+
 /// "Lịch sân & lịch thi đấu" theo ngày: sân đang giữ cho giải, trận nào đá sân nào lúc mấy giờ. Chỉ xem.
 class CourtScheduleSection extends StatefulWidget {
   final OrganizedTournament tournament;
@@ -101,13 +108,27 @@ class _CourtScheduleSectionState extends State<CourtScheduleSection> {
     ]);
   }
 
+  /// "Vòng 1: A vs B"; chưa có sơ đồ thì chỉ tên vòng, không có gì thì "Chờ xác định".
+  static String _matchTitle(ScheduledMatch sm, BracketMatch? m) {
+    final round = sm.roundName.isNotEmpty ? sm.roundName : (m?.roundName ?? '');
+    final versus = m == null ? '' : MatchStrings.versus(_sideName(m.sideA), _sideName(m.sideB));
+    if (round.isEmpty) return versus.isEmpty ? MatchStrings.tbd : versus;
+    return versus.isEmpty ? round : '$round: $versus';
+  }
+
   List<Widget> _days(CourtSchedule s) {
     DateTime key(DateTime d) => DateTime(d.year, d.month, d.day);
     final days = <DateTime>{for (final b in s.blocks) key(b.start), for (final m in s.matches) key(m.start)}.toList()
       ..sort();
-    if (days.isEmpty) return const [Text(MatchStrings.scheduleEmpty, style: _mutedStyle)];
     final byId = {for (final m in _matches) m.id: m};
+    final facility = _t.facilityName.trim();
     return [
+      // Chưa xếp trận nào: báo chưa có lịch đấu (ca đang giữ, nếu có, vẫn hiện bên dưới).
+      if (s.matches.isEmpty)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(MatchStrings.scheduleEmpty, style: _mutedStyle),
+        ),
       for (final day in days)
         Container(
           width: double.infinity,
@@ -147,32 +168,33 @@ class _CourtScheduleSectionState extends State<CourtScheduleSection> {
                 ],
               ),
               const SizedBox(height: 6),
-              if (!s.matches.any((m) => key(m.start) == day))
+              if (s.matches.isNotEmpty && !s.matches.any((m) => key(m.start) == day))
                 const Text(MatchStrings.noMatchesToday, style: _mutedStyle)
               else
+                // Mỗi trận: ai gặp ai, rồi giờ • sân con • chi nhánh.
                 for (final sm in s.matches.where((m) => key(m.start) == day).toList()
                   ..sort((x, y) => x.start.compareTo(y.start)))
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      [
-                        sm.end == null
-                            ? Formatters.time(sm.start)
-                            : '${Formatters.time(sm.start)} – ${Formatters.time(sm.end!)}',
-                        sm.courtName,
-                        [
-                          if ((sm.roundName.isNotEmpty ? sm.roundName : byId[sm.matchId]?.roundName ?? '').isNotEmpty)
-                            '${sm.roundName.isNotEmpty ? sm.roundName : byId[sm.matchId]!.roundName}:',
-                          byId[sm.matchId] == null
-                              ? ''
-                              : MatchStrings.versus(
-                                  _sideName(byId[sm.matchId]!.sideA),
-                                  _sideName(byId[sm.matchId]!.sideB),
-                                ),
-                        ].join(' '),
-                        if (sm.isFinished) MatchStrings.done,
-                      ].where((x) => x.trim().isNotEmpty).join(' • '),
-                      style: const TextStyle(fontSize: 13),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _matchTitle(sm, byId[sm.matchId]),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          [
+                            sm.end == null
+                                ? Formatters.time(sm.start)
+                                : '${Formatters.time(sm.start)} – ${Formatters.time(sm.end!)}',
+                            sm.courtName,
+                            if (facility.isNotEmpty) facility,
+                            if (sm.isFinished) MatchStrings.done,
+                          ].where((x) => x.trim().isNotEmpty).join(' • '),
+                          style: _mutedStyle,
+                        ),
+                      ],
                     ),
                   ),
             ],

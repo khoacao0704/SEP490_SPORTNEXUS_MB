@@ -331,7 +331,7 @@ void main() {
       expect(find.textContaining('Đã giữ'), findsWidgets);
       expect(find.text(MatchStrings.conflictsTitle(1)), findsOneWidget);
       expect(find.textContaining('✓ đã giữ'), findsWidgets); // lịch sân + chip sân
-      expect(find.text(MatchStrings.scheduleEmpty), findsNothing);
+      expect(find.text(MatchStrings.scheduleEmpty), findsOneWidget); // giữ ca nhưng chưa xếp trận: vẫn chưa có lịch đấu
 
       await tester.tap(find.text(MatchStrings.release));
       await tester.pumpAndSettle();

@@ -769,7 +769,7 @@ class _LfgMatchDetailScreenState extends State<LfgMatchDetailScreen> {
     );
   }
 
-  /// Dưới 48 giờ (người tham gia): vẫn rời được tới 2 giờ trước giờ chơi nhưng không hoàn (luật Web).
+  /// Dưới 48 giờ (người tham gia): vẫn rời được tới trước giờ chơi nhưng không hoàn (luật Web).
   Widget _lateActions(LfgMatch m, DateTime now) {
     final canLateLeave = AppRepositories.lfg.lateLeaveAllowed && !m.isHostedBy(_myId!) && m.canLeave(now);
     return Column(

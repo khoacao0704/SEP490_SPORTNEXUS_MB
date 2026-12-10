@@ -152,7 +152,8 @@ void main() {
       AppRepositories.auth = MockAuthRepository(latency: Duration.zero);
       await MockAuthRepository(latency: Duration.zero).login('player@sportnexus.vn', 'Player@123');
 
-      await pump(tester, const CreateLfgMatchScreen(), size: const Size(1600, 3200));
+      // Cao hơn vì Tạo kèo có thêm mục người đi cùng (08/12) đẩy lưới ca xuống.
+      await pump(tester, const CreateLfgMatchScreen(), size: const Size(1600, 6000));
       await tester.tap(find.text('Sân Cầu Lông Thiên Triều'));
       await tester.pumpAndSettle();
 

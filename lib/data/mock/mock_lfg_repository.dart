@@ -6,7 +6,7 @@ import '../../core/constants/fair_play_rules.dart';
 import '../../core/constants/lfg_rules.dart';
 import '../../core/strings/lfg_strings.dart';
 import '../../core/utils/geo_utils.dart';
-import '../../models/booking.dart' show CancelReason;
+import '../../models/booking.dart' show CancelReason, PlayerLookup;
 import '../../models/court_type.dart';
 import '../../models/facility.dart';
 import '../../models/lfg_match.dart';
@@ -218,6 +218,7 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
     String? hostTeamId,
     int? sideSize,
     bool requireApproval = false,
+    List<PlayerLookup> friends = const [],
   }) async {
     await _delay();
     final me = await _requireUser();
@@ -229,8 +230,13 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
     final slot = hold.slots.single;
     if (!LfgRules.canCreateFor(slot.start, now)) throw const LfgException(LfgStrings.createWindow);
     if (!LfgFormat.forSport(slot.sport).contains(format)) throw const LfgException(LfgStrings.invalidFormat);
+    if (friends.length > LfgRules.maxCompanions(format.totalSlots)) {
+      throw LfgException(LfgStrings.companionLimit(LfgRules.maxCompanions(format.totalSlots)));
+    }
+    if (friends.any((f) => f.id == me.id)) throw const LfgException(LfgStrings.companionIsSelf);
 
-    final deposit = LfgRules.depositPerSlot(slot.price, format.totalSlots);
+    // Chủ kèo trả hộ người đi cùng (PAYER): cọc phần mình + phần của họ.
+    final deposit = LfgRules.depositPerSlot(slot.price, format.totalSlots) * (1 + friends.length);
     final id = 'lfg-u-${now.millisecondsSinceEpoch}-${++_counter}';
     await _pay(me.id, deposit, TransactionType.lfgDeposit, 'Cọc tạo kèo ${slot.sport.label} • ${facility.name}', id);
 
@@ -248,7 +254,10 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
       start: slot.start,
       end: slot.end,
       courtPrice: slot.price,
-      members: [LfgMember(userId: me.id, name: me.name, fairPlayScore: await _myFairPlay(), joinedAt: now, isHost: true)],
+      members: [
+        LfgMember(userId: me.id, name: me.name, fairPlayScore: await _myFairPlay(), joinedAt: now, isHost: true),
+        for (final f in friends) LfgMember(userId: f.id, name: f.fullName, fairPlayScore: 100, joinedAt: now),
+      ],
       createdAt: now,
       note: note.trim(),
       skillLevel: skillLevel,
@@ -415,7 +424,7 @@ class MockLfgRepository implements LfgRepository, SandboxLfgSimulator {
     }
     if (!match.isMember(me.id)) throw const LfgException(LfgStrings.notMember);
     _ensureNotEnded(match);
-    // Luật Web: không rời trong 2 giờ cuối; dưới 48 giờ là bùng kèo (không hoàn, cọc cho host, −10 Fair Play);
+    // Luật Web (08/12): rời được tới trước giờ chơi; dưới 48 giờ là bùng kèo (không hoàn, cọc cho host, −10 Fair Play);
     // trước đó hoàn theo bậc 7 ngày 100% / 3 ngày 80% / 48 giờ 50%, phần còn lại chuyển cho host.
     if (!match.canLeave(_now())) throw const LfgException(LfgStrings.leaveTooLate);
     if (match.isLateLeave(_now())) {

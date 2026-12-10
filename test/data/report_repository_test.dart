@@ -175,10 +175,10 @@ void main() {
       expect((await repo.getMine()).length, 2);
     });
 
-    test('mô tả dưới 10 ký tự bị chặn', () async {
+    test('mô tả để trống bị chặn', () async {
       await expectLater(
-        repo.create(const NewPlayerReport(target: ReportTarget.user, reason: 'OTHER', description: 'ngắn')),
-        throwsA(isA<ReportException>().having((e) => e.message, 'message', ReportStrings.descriptionTooShort)),
+        repo.create(const NewPlayerReport(target: ReportTarget.user, reason: 'OTHER', description: '   ')),
+        throwsA(isA<ReportException>().having((e) => e.message, 'message', ReportStrings.descriptionRequired)),
       );
     });
   });

@@ -10,7 +10,7 @@ import '../../theme/app_colors.dart';
 import '../owner/photo_picker.dart';
 
 /// Form gửi khiếu nại đơn đặt sân ([ReportTarget.booking]) hoặc báo cáo người chơi ([ReportTarget.user]), như Web:
-/// lý do lấy từ BE, mô tả ≥ 10 ký tự, ảnh bằng chứng không bắt buộc (tối đa 5). Không có % muốn hoàn.
+/// lý do lấy từ BE, mô tả bắt buộc (không trống, Web 08/12/2026), ảnh bằng chứng không bắt buộc (tối đa 5). Không có % muốn hoàn.
 /// Gửi xong gọi [onSent].
 class ReportForm extends StatefulWidget {
   final ReportTarget target;
@@ -112,7 +112,7 @@ class _ReportFormState extends State<ReportForm> {
     final text = _description.text.trim();
     if (reason == null) return _error(ReportStrings.pickReason);
     if (_isBooking && _bookingId == null) return _error(ReportStrings.pickBooking);
-    if (text.length < ReportRepository.minDescription) return _error(ReportStrings.descriptionTooShort);
+    if (text.isEmpty) return _error(ReportStrings.descriptionRequired);
     setState(() => _sending = true);
     try {
       await AppRepositories.report.create(NewPlayerReport(

@@ -1,3 +1,4 @@
+import '../constants/owner_rules.dart';
 import '../utils/formatters.dart';
 
 /// Chuỗi trang "Sân & giá" và "Ca sân" của Chủ sân (câu chữ lấy từ Web).
@@ -85,7 +86,7 @@ class OwnerSlotStrings {
   static String slotMinutesChanged(String court, int? m) => 'Đã đổi thời lượng ca $court: ${m == null ? 'theo môn' : '$m phút'}.';
   static String previewTitle(String open, String close, String? court, int m) =>
       'Mô phỏng lưới thời gian trong ngày ($open - $close) • ${court == null ? '' : '$court: '}$m phút / ca';
-  static const List<int> slotMinuteOptions = [30, 45, 60, 90, 120, 150, 180, 240];
+  static const List<int> slotMinuteOptions = CourtRules.slotMinuteOptions;
 
   // Form sân con
   static const String addCourtTitle = 'Thêm sân mới';
@@ -121,7 +122,7 @@ class OwnerSlotStrings {
   static const String create = 'Thêm sân';
   static const String errSport = 'Vui lòng chọn bộ môn.';
   static const String errName = 'Vui lòng nhập tên sân.';
-  static const String errPrice = 'Giá mặc định không hợp lệ.';
+  static const String errPrice = 'Giá mặc định phải lớn hơn 0 và không quá 100.000.000.';
   static const String errMaxPlayers = 'Số người tối đa phải từ 1 đến 100.';
   static const String errTeamSize = 'Số người mỗi đội phải từ 1 đến 15.';
 
@@ -186,10 +187,10 @@ class OwnerSlotStrings {
   static const String generating = 'Đang sinh…';
   static const String errDateOrder = 'Ngày kết thúc phải sau ngày bắt đầu.';
   static const String errHourOrder = 'Giờ đóng phải sau giờ mở.';
-  static const String errDuration = 'Thời lượng mỗi ca phải là số nguyên từ 15 đến 480 phút.';
-  static const String errSlotPrice = 'Giá mỗi ca không hợp lệ.';
+  static const String errDuration = 'Thời lượng mỗi ca phải là 30, 60, 90 hoặc 120 phút.';
+  static const String errSlotPrice = 'Giá mỗi ca phải lớn hơn 0 và không quá 100.000.000.';
   static String errRuleTime(int i) => 'Khung giá riêng #$i: giờ kết thúc phải sau giờ bắt đầu.';
-  static String errRulePrice(int i) => 'Khung giá riêng #$i: vui lòng nhập giá hợp lệ.';
+  static String errRulePrice(int i) => 'Khung giá riêng #$i: giá phải lớn hơn 0 và không quá 100.000.000.';
   static const String generateAllFailed = 'Không sinh được ca nào. Kiểm tra chi tiết bên dưới.';
   static String generatePartial(int created, int failed) => 'Đã tạo $created ca mới ($failed sân không thành công).';
   static String generated(int created) => created > 0 ? 'Đã sinh $created ca mới.' : 'Đã sinh ca.';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/constants/owner_rules.dart';
 import '../../core/strings/owner_slot_strings.dart';
 import '../../models/owner_court.dart';
 import '../../theme/app_colors.dart';
@@ -72,7 +73,8 @@ class _CourtFormState extends State<_CourtForm> {
   late String? _courtType = widget.court?.courtType;
   late bool? _isIndoor = widget.court?.isIndoor;
   late int? _teamSize = widget.court?.teamSize;
-  late int? _slotMinutes = widget.court?.slotMinutes;
+  // Sân lưu thời lượng cũ (45, 150…) hiện "Theo môn" như Web: BE chỉ nhận 30/60/90/120.
+  late int? _slotMinutes = CourtRules.validSlotMinutes(widget.court?.slotMinutes) ? widget.court!.slotMinutes : null;
   String? _error;
 
   @override
@@ -96,7 +98,7 @@ class _CourtFormState extends State<_CourtForm> {
       error = OwnerSlotStrings.errSport;
     } else if (_name.text.trim().isEmpty) {
       error = OwnerSlotStrings.errName;
-    } else if (price == null || price < 0) {
+    } else if (!CourtRules.validPrice(price)) {
       error = OwnerSlotStrings.errPrice;
     } else if (maxText.isNotEmpty && (maxPlayers == null || maxPlayers < 1 || maxPlayers > 100)) {
       error = OwnerSlotStrings.errMaxPlayers;
@@ -138,10 +140,7 @@ class _CourtFormState extends State<_CourtForm> {
         ? ''
         : OwnerSlotStrings.courtStats(
             court.availableSlotsNext7Days, court.effectiveSlotMinutes, court.minUpcomingPrice, court.maxUpcomingPrice);
-    final minutesOptions = [
-      ...OwnerSlotStrings.slotMinuteOptions,
-      if (_slotMinutes != null && !OwnerSlotStrings.slotMinuteOptions.contains(_slotMinutes)) _slotMinutes!,
-    ];
+    const minutesOptions = OwnerSlotStrings.slotMinuteOptions;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),

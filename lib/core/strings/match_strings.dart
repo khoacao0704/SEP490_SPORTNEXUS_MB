@@ -33,7 +33,7 @@ class MatchStrings {
 
   // ---- Lịch sân ----
   static const String scheduleTitle = 'Lịch sân & lịch thi đấu';
-  static const String scheduleEmpty = 'Chưa giữ sân và chưa xếp trận nào.';
+  static const String scheduleEmpty = 'Tạm thời chưa có lịch đấu';
   static const String heldCourts = 'Sân đang giữ: ';
   static const String none = 'không có';
   static String block(String court, DateTime start, DateTime end, int slots) =>
