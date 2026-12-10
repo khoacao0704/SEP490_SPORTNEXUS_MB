@@ -307,8 +307,8 @@ class LfgMatch {
   /// Rời lúc [now] là rời sát giờ (dưới 48 giờ): không hoàn, cọc chuyển cho chủ kèo, bị trừ Fair Play.
   bool isLateLeave(DateTime now) => !now.isBefore(leaveDeadline);
 
-  /// Còn rời kèo được không: không cho rời trong 2 giờ trước giờ chơi (Web).
-  bool canLeave(DateTime now) => now.isBefore(start.subtract(LfgRules.leaveBlockBeforeStart));
+  /// Còn rời kèo được không: rời được tới trước giờ chơi (Web 08/12/2026); đã check-in thì BE chặn.
+  bool canLeave(DateTime now) => now.isBefore(start);
 
   /// % cọc được hoàn khi rời lúc [now] (bậc 7 ngày / 3 ngày / 48 giờ của Web).
   int leaveRefundPercent(DateTime now) => LfgRules.refundPercent(start.difference(now));

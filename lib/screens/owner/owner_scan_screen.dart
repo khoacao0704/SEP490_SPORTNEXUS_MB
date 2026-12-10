@@ -5,9 +5,14 @@ import '../../core/strings/owner_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
 import '../../models/owner_booking.dart';
+import '../../models/facility.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/owner/owner_badges.dart';
 import '../../widgets/owner/owner_cancel_dialog.dart';
+
+/// "T5, 10/12 • 18:00 - 19:30": ngày + giờ ca chơi của vé.
+String _playTime(DateTime start, DateTime? end) =>
+    '${Formatters.weekdayDayMonth(start)} • ${Formatters.time(start)}${end == null ? '' : ' - ${Formatters.time(end)}'}';
 
 /// Một lượt quét trong phiên (Nhật ký quét trong phiên của Web).
 class _ScanLogEntry {
@@ -52,6 +57,25 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
   String? _lastCode;
   DateTime? _lastHandledAt;
 
+  /// Cơ sở đang quét: mặc định cơ sở đang chọn ở trang chính, đổi được ngay trong màn này.
+  late String _facilityId = widget.facilityId;
+  List<Facility> _facilities = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFacilities();
+  }
+
+  Future<void> _loadFacilities() async {
+    try {
+      final list = await AppRepositories.owner.getMyFacilities();
+      if (mounted) setState(() => _facilities = list);
+    } catch (_) {
+      // Không tải được thì vẫn quét cơ sở được truyền vào.
+    }
+  }
+
   @override
   void dispose() {
     _camera?.dispose();
@@ -79,7 +103,7 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
       ScanResult? result;
       String message;
       try {
-        result = await AppRepositories.owner.scanQr(facilityId: widget.facilityId, qrCode: code);
+        result = await AppRepositories.owner.scanQr(facilityId: _facilityId, qrCode: code);
         message = result.message;
         _changed = true;
         _codeController.clear();
@@ -103,7 +127,7 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
         isScrollControlled: true,
         backgroundColor: AppColors.white,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (_) => ScanPreviewSheet(facilityId: widget.facilityId, code: code),
+        builder: (_) => ScanPreviewSheet(facilityId: _facilityId, code: code),
       );
 
   Future<void> _showResult(String code, ScanResult? r, String message) => showDialog<void>(
@@ -115,7 +139,7 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
             if (r?.customerName != null) (OwnerStrings.rowCustomer, r!.customerName!),
             if (r?.courtName != null) (OwnerStrings.rowCourt, r!.courtName!),
             if (r?.start != null)
-              (OwnerStrings.rowPlayTime, '${Formatters.time(r!.start!)}${r.end == null ? '' : ' - ${Formatters.time(r.end!)}'}'),
+              (OwnerStrings.rowPlayTime, _playTime(r!.start!, r.end)),
             if (r?.amount != null) (OwnerStrings.rowAmount, Formatters.vnd(r!.amount!)),
           ];
           return AlertDialog(
@@ -168,7 +192,7 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => FractionallySizedBox(heightFactor: 0.85, child: TodayCheckInSheet(facilityId: widget.facilityId)),
+      builder: (_) => FractionallySizedBox(heightFactor: 0.85, child: TodayCheckInSheet(facilityId: _facilityId)),
     );
     if (changed == true) _changed = true;
   }
@@ -209,6 +233,40 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
           ),
         ),
       );
+
+  /// Chọn cơ sở để quét (vé chỉ check-in được tại đúng cơ sở của vé). Chưa tải xong danh sách thì hiện tên cơ sở hiện tại.
+  Widget _facilityPicker() {
+    final options = _facilities;
+    if (!options.any((f) => f.id == _facilityId)) {
+      return Text(
+        '${OwnerStrings.scanFacility}: ${widget.facilityName}',
+        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textMain),
+      );
+    }
+    return DropdownButtonFormField<String>(
+      key: ValueKey('scan-facility-$_facilityId'),
+      initialValue: _facilityId,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: OwnerStrings.scanFacility,
+        border: OutlineInputBorder(),
+        isDense: true,
+      ),
+      items: [
+        for (final f in options)
+          DropdownMenuItem(value: f.id, child: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+      onChanged: _busy
+          ? null
+          : (id) {
+              if (id == null || id == _facilityId) return;
+              setState(() {
+                _facilityId = id;
+                _lastCode = null; // đổi cơ sở thì cho quét lại cùng mã ngay
+              });
+            },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +325,8 @@ class _OwnerScanScreenState extends State<OwnerScanScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _facilityPicker(),
+                  const SizedBox(height: 12),
                   const Text(
                     OwnerStrings.manualTitle,
                     style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textMain),
@@ -357,7 +417,7 @@ class _ScanPreviewSheetState extends State<ScanPreviewSheet> {
           if (p.facilityName != null) (OwnerStrings.rowFacility, p.facilityName!),
           if (p.courtName != null) (OwnerStrings.rowCourt, p.courtName!),
           if (p.start != null)
-            (OwnerStrings.rowPlayTime, '${Formatters.time(p.start!)}${p.end == null ? '' : ' - ${Formatters.time(p.end!)}'}'),
+            (OwnerStrings.rowPlayTime, _playTime(p.start!, p.end)),
           if (p.ticketType == 'LFG' && p.side != null) (OwnerStrings.rowSide, p.side!),
           if (p.ticketType == 'LFG' && p.amountHeld != null) (OwnerStrings.rowHeld, Formatters.vnd(p.amountHeld!)),
           if (p.ticketType == 'BOOKING' && p.isHost != null)

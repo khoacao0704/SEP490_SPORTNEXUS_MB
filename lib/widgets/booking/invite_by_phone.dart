@@ -13,7 +13,21 @@ class InviteByPhoneField extends StatefulWidget {
   final ValueChanged<PlayerLookup> onFound;
   final Set<String> excludeIds;
 
-  const InviteByPhoneField({super.key, required this.onFound, this.excludeIds = const {}});
+  /// Câu báo khi người tìm được đã có trong [excludeIds] (mặc định: câu của chia tiền).
+  final String duplicateMessage;
+
+  /// Id của chính người dùng: tìm ra chính mình thì báo [selfMessage] (null = không kiểm).
+  final String? selfId;
+  final String? selfMessage;
+
+  const InviteByPhoneField({
+    super.key,
+    required this.onFound,
+    this.excludeIds = const {},
+    this.duplicateMessage = SplitPaymentStrings.alreadyInvited,
+    this.selfId,
+    this.selfMessage,
+  });
 
   @override
   State<InviteByPhoneField> createState() => _InviteByPhoneFieldState();
@@ -44,8 +58,12 @@ class _InviteByPhoneFieldState extends State<InviteByPhoneField> {
     try {
       final player = await AppRepositories.booking.findPlayerByPhone(phone);
       if (!mounted) return;
+      if (widget.selfMessage != null && widget.selfId != null && player.id == widget.selfId) {
+        setState(() => _error = widget.selfMessage);
+        return;
+      }
       if (widget.excludeIds.contains(player.id)) {
-        setState(() => _error = SplitPaymentStrings.alreadyInvited);
+        setState(() => _error = widget.duplicateMessage);
         return;
       }
       _controller.clear();

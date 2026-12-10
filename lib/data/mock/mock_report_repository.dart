@@ -67,7 +67,7 @@ class MockReportRepository implements ReportRepository {
   Future<void> create(NewPlayerReport report) async {
     await _delay();
     final text = report.description.trim();
-    if (text.length < ReportRepository.minDescription) throw const ReportException(ReportStrings.descriptionTooShort);
+    if (text.isEmpty) throw const ReportException(ReportStrings.descriptionRequired);
     final all = await _load();
     // Như BE: mỗi đơn chỉ một khiếu nại đang mở.
     if (report.bookingId != null &&

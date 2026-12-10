@@ -110,7 +110,7 @@ class LfgStrings {
             '${hostCanLeave ? ' Host rời thì quyền host chuyển cho người vào sớm nhất.' : ''}',
         if (lateLeave)
           'Dưới 48 giờ trước giờ chơi: rời kèo không được hoàn Điểm (cọc chuyển cho chủ kèo) và bị trừ 10 điểm Fair Play.',
-        'Không rời kèo được trong 2 giờ trước giờ chơi.',
+        'Được rời kèo tới trước giờ chơi; đã check-in thì không rời được.',
         if (!hostCanLeave)
           'Host không rời được, chỉ hủy kèo: người tham gia được hoàn 100% và nhận mã giảm giá 5%; host được hoàn tiền sân '
               'theo cùng bậc trên và bị trừ 10 điểm Fair Play.',
@@ -136,14 +136,14 @@ class LfgStrings {
       'Điểm cọc ${Formatters.vnd(paid)} của bạn sẽ chuyển cho chủ kèo và chỗ của bạn không mở lại.';
   static const String lateLeaveConfirm = 'Vẫn rời kèo';
   static const String lateLeftMessage = 'Đã rời kèo. Điểm cọc đã chuyển cho chủ kèo và bạn bị trừ 10 điểm Fair Play.';
-  static const String lateLeaveNote = 'Dưới 48 giờ trước giờ chơi: bạn vẫn rời được tới 2 giờ trước giờ chơi nhưng '
+  static const String lateLeaveNote = 'Dưới 48 giờ trước giờ chơi: bạn vẫn rời được tới trước giờ chơi nhưng '
       'không được hoàn Điểm (chuyển cho chủ kèo) và bị trừ 10 điểm Fair Play.';
   static String lateLeaveFairPlayReason(String sport, String facility) =>
       'Rời kèo $sport • $facility trong 48 giờ trước giờ chơi';
   static const String reasonTitle = 'Lý do';
   static const String reasonHint = 'Nhập lý do';
 
-  static const String leaveTooLate = 'Không rời kèo được trong 2 giờ trước giờ chơi.';
+  static const String leaveTooLate = 'Kèo đã tới giờ chơi nên không rời được nữa.';
   static const String hostLateLeave = 'Chủ kèo không rời kèo được trong 48 giờ trước giờ chơi.';
 
   /// Chủ kèo hủy kèo (luật Web): người tham gia hoàn 100% + mã giảm 5%, host hoàn tiền sân theo bậc, −10 Fair Play.
@@ -159,7 +159,7 @@ class LfgStrings {
   static String acceptInvite(int amount) => 'Chấp nhận • ${Formatters.vnd(amount)}';
   static const String declineInvite = 'Từ chối';
   static const String declinedMessage = 'Đã từ chối lời mời.';
-  static const String tooLateNote = 'Không rời kèo được nữa (trong 2 giờ trước giờ chơi). '
+  static const String tooLateNote = 'Không rời kèo được nữa (đã tới giờ chơi). '
       'Vắng mặt hoặc trễ quá 15 phút sẽ mất cọc và bị trừ 10 điểm Fair Play.';
   static const String simulateJoin = 'Giả lập có người vào kèo';
 
@@ -244,6 +244,24 @@ class LfgStrings {
   static const String timeWindowNote =
       'Chỉ chọn được khung giờ bắt đầu sau 48 giờ và trong vòng 5 ngày tới, để kèo kịp đủ người trước hạn chốt.';
   static const String noFacilities = 'Không có sân nào cho môn này ở khu vực đã chọn.';
+
+  // Tìm cơ sở theo tên (như Web 08/12/2026: lọc ngay, bỏ giới hạn khu vực khi đang tìm).
+  static const String facilitySearchHint = 'Tìm theo tên cơ sở';
+  static String facilitySearchCount(int n) => 'Tìm thấy $n cơ sở';
+  static String facilitySearchEmpty(String q) => 'Không tìm thấy cơ sở nào có tên chứa "$q".';
+
+  // Người đi cùng khi tạo kèo cá nhân (như Web 08/12/2026; chủ kèo trả hộ).
+  static const String companionsTitle = 'Người đi cùng bạn (tài khoản SportNexus, không bắt buộc):';
+  static const String companionIsSelf = 'Đây là tài khoản của bạn, bạn đã được tính là chủ kèo.';
+  static const String companionDuplicate = 'Người này đã có trong danh sách đi cùng.';
+  static String companionLimit(int max) =>
+      max <= 0 ? 'Thể thức này không mang theo người đi cùng được.' : 'Chỉ mang theo tối đa $max người đi cùng để còn ít nhất 1 suất tìm người.';
+  static String companionsSummary(int total, int have, int toFind) =>
+      'Thể thức cần $total người · bạn đã có $have (gồm bạn) · cần tìm thêm $toFind suất';
+  static String companionsPay(int n) =>
+      'Phần tiền của $n người đi cùng do bạn trả (các bạn tự thanh toán với nhau ngoài app). Họ vào kèo ngay và có vé QR riêng.';
+  static String pricePerPersonEstimate(int price, int people) =>
+      'Giá dự kiến mỗi người: ${Formatters.vnd(price)} (giá sân chia $people người)';
   static const String noSlots = 'Không còn khung giờ phù hợp trong ngày này.';
   static String depositExplain(String formatLabel, int slots, bool isTeam) =>
       '$formatLabel: giá sân chia đều $slots ${isTeam ? 'đội' : 'người'}, bạn cọc phần của mình.';

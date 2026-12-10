@@ -108,6 +108,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadProfileData();
   }
 
+  /// Hiện nút "Đổi ra tiền" của Player: BE hỗ trợ và chưa bị tạm tắt.
+  bool get _canWithdraw => WalletRules.playerCanWithdraw && AppRepositories.wallet.supportsWithdrawal;
+
   @override
   Widget build(BuildContext context) {
     // Tài khoản Google / Facebook chưa có mật khẩu: "Đặt mật khẩu" thay cho "Đổi mật khẩu".
@@ -365,7 +368,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               // Người chơi đổi Điểm ra tiền khi eKYC đã duyệt (BE 27/11); BE chặn thêm theo cấu hình rút.
-              if (AppRepositories.wallet.supportsWithdrawal) ...[
+              // Tạm tắt như Web: xem WalletRules.playerCanWithdraw.
+              if (_canWithdraw) ...[
                 const SizedBox(width: 16),
                 Expanded(
                   child: OutlinedButton.icon(
@@ -381,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ],
           ),
-          if (!AppRepositories.wallet.supportsWithdrawal) ...[
+          if (!_canWithdraw) ...[
             const SizedBox(height: 10),
             const Text(WalletStrings.playerWalletNote, style: TextStyle(color: Colors.white70, fontSize: 12)),
           ],

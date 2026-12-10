@@ -23,9 +23,6 @@ class LfgRules {
     return 0;
   }
 
-  /// Không cho rời kèo trong chừng này trước giờ chơi.
-  static const Duration leaveBlockBeforeStart = Duration(hours: 2);
-
   /// Chủ kèo hủy kèo: bị trừ chừng này Fair Play; người tham gia được hoàn 100% và nhận mã giảm giá [hostCancelVoucherPercent]%.
   static const int hostCancelFairPlay = 10;
   static const int hostCancelVoucherPercent = 5;
@@ -45,4 +42,15 @@ class LfgRules {
 
   /// Cọc mỗi chỗ = giá sân chia đều số chỗ (ghép 4: 1/4, ghép 2 / team vs team: 1/2), làm tròn lên 1.000đ.
   static int depositPerSlot(int courtPrice, int totalSlots) => ((courtPrice / totalSlots) / 1000).ceil() * 1000;
+
+  // Người đi cùng khi tạo kèo cá nhân (như Web 08/12/2026, BE friendIds + friendPayMode PAYER).
+
+  /// Tối đa người đi cùng = tổng người của thể thức − 2: luôn còn ít nhất 1 suất tìm người lạ (Web).
+  static int maxCompanions(int totalSlots) => totalSlots - 2 < 0 ? 0 : totalSlots - 2;
+
+  /// Số suất cần tìm (người lạ) gửi BE = tổng người − chủ kèo − người đi cùng.
+  static int slotsToFind(int totalSlots, int companions) => totalSlots - 1 - companions;
+
+  /// Giá dự kiến mỗi người như BE: giá sân ÷ tổng người (chủ kèo + đi cùng + người lạ), làm tròn xuống.
+  static int pricePerPerson(int courtPrice, int totalSlots) => totalSlots <= 0 ? courtPrice : courtPrice ~/ totalSlots;
 }

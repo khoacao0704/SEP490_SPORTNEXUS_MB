@@ -1330,20 +1330,14 @@ class _BookingCheckoutScreenState extends State<BookingCheckoutScreen> {
 
   List<Widget> _buildInviteSection() => [
         const SizedBox(height: 10),
-        // Như Web: tối đa 8 người (người đặt + 7 bạn).
-        if (_invitees.length < SplitPaymentRules.maxInvitees)
-          InviteByPhoneField(
-            excludeIds: _invitees.map((p) => p.id).toSet(),
-            onFound: (player) {
-              setState(() => _invitees.add(player));
-              _syncHold();
-            },
-          )
-        else
-          const Text(
-            SplitPaymentStrings.inviteLimitReached,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
+        // Như Web 08/12/2026: không giới hạn số người chia (BE không có giới hạn).
+        InviteByPhoneField(
+          excludeIds: _invitees.map((p) => p.id).toSet(),
+          onFound: (player) {
+            setState(() => _invitees.add(player));
+            _syncHold();
+          },
+        ),
         for (final p in _invitees)
           InviteeTile(
             name: p.fullName,

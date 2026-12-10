@@ -312,7 +312,8 @@ class OwnerStrings {
   static const String stateNotCheckedIn = 'Chưa check-in';
   static const String rowCustomer = 'Khách hàng';
   static const String rowCourt = 'Sân';
-  static const String rowPlayTime = 'Giờ chơi';
+  static const String rowPlayTime = 'Ngày giờ chơi';
+  static const String scanFacility = 'Cơ sở đang quét';
   static const String rowAmount = 'Số tiền';
   static const String scanLog = 'Nhật ký quét trong phiên';
   static const String scanLogEmpty = 'Chưa quét vé nào trong phiên này.';

@@ -41,7 +41,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize = const Size(1600, 3200);
+    tester.view.physicalSize = const Size(1600, 6000); // Tạo kèo dài hơn từ 08/12 (người đi cùng)
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: home));

@@ -1,5 +1,5 @@
 import '../../core/constants/lfg_rules.dart';
-import '../../models/booking.dart' show CancelReason;
+import '../../models/booking.dart' show CancelReason, PlayerLookup;
 import '../../models/facility.dart';
 import '../../models/lfg_match.dart';
 import '../../models/player_survey.dart' show SkillLevel;
@@ -51,6 +51,8 @@ abstract class LfgRepository {
   /// Tạo kèo từ khung giờ đã giữ chỗ: trừ cọc của host từ ví, đăng kèo lên bảng tin.
   /// Khung giờ phải bắt đầu sau 48 giờ và trong vòng 5 ngày. [hold] có thể gồm nhiều ca liên tiếp cùng sân con
   /// (tối đa [maxSlotsPerMatch]). [skillLevel]: trình độ kèo, `null` = mọi trình độ.
+  /// [friends]: người đi cùng (chỉ kèo cá nhân, tối đa [LfgRules.maxCompanions]); chủ kèo trả hộ (PAYER),
+  /// họ vào kèo ngay và có vé QR; số suất cần tìm giảm tương ứng.
   Future<LfgMatch> createMatch({
     required SlotHold hold,
     required Facility facility,
@@ -60,6 +62,7 @@ abstract class LfgRepository {
     String? hostTeamId,
     int? sideSize,
     bool requireApproval = false,
+    List<PlayerLookup> friends = const [],
   });
 
   // ---------- Chủ kèo quản lý người / sửa kèo (khi [LfgMatch.canManage]) ----------
