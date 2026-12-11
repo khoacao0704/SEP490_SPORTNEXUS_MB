@@ -18,6 +18,7 @@ class TeamStrings {
   static const String sportFixedNote = 'Môn của đội không đổi được sau khi tạo.';
   static const String sportUnavailable = 'Môn này chưa có trên hệ thống. Vui lòng chọn môn khác.';
   static const String needsSport = 'Đội chưa khai môn: đội trưởng cần chọn môn để đăng ký giải.';
+  static const String needsSportShort = 'Đội chưa khai môn, vào Đội của tôi để cập nhật';
   static const String chooseSport = 'Chọn môn';
   static const String skillLevel = 'Trình độ';
   static String teamElo(int rating) => 'Elo đội: $rating';
