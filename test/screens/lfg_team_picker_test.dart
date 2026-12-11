@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test1/core/strings/lfg_strings.dart';
+import 'package:test1/core/strings/team_strings.dart';
 import 'package:test1/models/sport.dart';
 import 'package:test1/models/team.dart';
 import 'package:test1/widgets/lfg/team_picker.dart';
@@ -15,9 +16,9 @@ Team _team(String id, {Sport? sport = Sport.football, int members = 5, bool lock
     );
 
 void main() {
-  test('đội chọn được: đúng số người, đúng môn (chưa khai môn cũng được), không bị khóa', () {
+  test('đội chọn được: đúng số người, đúng môn (chưa khai môn thì không), không bị khóa', () {
     expect(teamIneligibleReason(_team('a'), Sport.football, 5), isNull);
-    expect(teamIneligibleReason(_team('b', sport: null), Sport.football, 5), isNull);
+    expect(teamIneligibleReason(_team('b', sport: null), Sport.football, 5), TeamStrings.needsSportShort);
     expect(teamIneligibleReason(_team('c', members: 4), Sport.football, 5), LfgStrings.teamWrongSize(5, 4));
     expect(teamIneligibleReason(_team('d', sport: Sport.basketball), Sport.football, 5), LfgStrings.teamWrongSport);
     expect(teamIneligibleReason(_team('e', locked: true), Sport.football, 5), LfgStrings.teamLocked);

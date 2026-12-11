@@ -138,8 +138,9 @@ class TournamentDivision {
 
   /// Số suất tối đa (số đội với bảng đội, số người với bảng cá nhân).
   final int maxEntries;
-  final int minTeamSize;
-  final int maxTeamSize;
+  /// Số người mỗi đội; `null` khi BE không gửi (ban tổ chức chưa nhập) thì app không chặn, BE tự kiểm khi đăng ký.
+  final int? minTeamSize;
+  final int? maxTeamSize;
   final int entryFee;
   final TournamentPhase phase;
   final bool isRegistrationOpen;
@@ -158,8 +159,8 @@ class TournamentDivision {
     this.typeName = '',
     this.guide = '',
     required this.maxEntries,
-    this.minTeamSize = 1,
-    this.maxTeamSize = 1,
+    this.minTeamSize,
+    this.maxTeamSize,
     required this.entryFee,
     required this.phase,
     required this.isRegistrationOpen,
@@ -169,6 +170,10 @@ class TournamentDivision {
   });
 
   String get typeLabel => typeName.isNotEmpty ? typeName : type.label;
+
+  /// Đội [members] người có vừa số người của nội dung không (thiếu số liệu thì coi như vừa).
+  bool fitsTeamSize(int members) =>
+      (minTeamSize == null || members >= minTeamSize!) && (maxTeamSize == null || members <= maxTeamSize!);
 }
 
 class TournamentDetails {

@@ -195,7 +195,7 @@ class MockPlayerTournamentRepository implements PlayerTournamentRepository {
     if (d.type.needsTeam) {
       if (teamId == null) throw const TournamentException(msgNeedTeam);
       final team = await _teams!.getTeam(teamId);
-      if (team.memberCount < d.minTeamSize || team.memberCount > d.maxTeamSize) {
+      if (!d.fitsTeamSize(team.memberCount)) {
         throw const TournamentException(msgTeamSize);
       }
       if (rows.any((p) => p.teamId == teamId)) throw const TournamentException(msgAlready);

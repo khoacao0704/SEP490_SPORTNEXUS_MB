@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/strings/lfg_strings.dart';
+import '../../core/strings/team_strings.dart';
 import '../../data/app_repositories.dart';
 import '../../data/session_store.dart';
 import '../../models/sport.dart';
@@ -9,9 +10,11 @@ import '../../theme/app_colors.dart';
 
 /// Lý do đội không chọn được cho kèo Đội vs Đội (`null` = chọn được).
 /// App chỉ chặn sớm; BE kiểm tra lại (đếm thành viên đang hoạt động, có thể lệch với số ở đây).
+/// Đội khác môn bị ẩn khỏi danh sách ([CaptainTeamDropdown]); đội chưa khai môn hiện mờ.
 String? teamIneligibleReason(Team team, Sport sport, int sideSize) {
   if (team.isLocked) return LfgStrings.teamLocked;
-  if (team.sport != null && team.sport != sport) return LfgStrings.teamWrongSport;
+  if (team.needsSport) return TeamStrings.needsSportShort;
+  if (team.isOtherSport(sport)) return LfgStrings.teamWrongSport;
   if (team.memberCount != sideSize) return LfgStrings.teamWrongSize(sideSize, team.memberCount);
   return null;
 }
@@ -23,8 +26,9 @@ Future<List<Team>> loadCaptainTeams() async {
   return teams.where((t) => t.isCaptain(me?.id)).toList();
 }
 
-/// Dropdown "Chọn Đội đại diện thi đấu": đội mình làm đội trưởng; đội không hợp (sai môn / khác số người / bị khóa)
-/// vẫn hiện nhưng mờ kèm lý do. Không có đội nào chọn được thì báo và mở "Đội của tôi".
+/// Dropdown "Chọn Đội đại diện thi đấu": đội mình làm đội trưởng, chỉ đội đúng môn (đội khác môn ẩn hẳn);
+/// đội không hợp (chưa khai môn / khác số người / bị khóa) vẫn hiện nhưng mờ kèm lý do.
+/// Không có đội nào chọn được thì báo và mở "Đội của tôi".
 class CaptainTeamDropdown extends StatelessWidget {
   final List<Team> teams;
   final Sport sport;
@@ -43,6 +47,7 @@ class CaptainTeamDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final teams = this.teams.where((t) => !t.isOtherSport(sport)).toList();
     final hasEligible = teams.any((t) => teamIneligibleReason(t, sport, sideSize) == null);
     final valid = teams.any((t) => t.id == selectedId && teamIneligibleReason(t, sport, sideSize) == null);
     return Column(

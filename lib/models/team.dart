@@ -50,6 +50,9 @@ class Team {
   /// Chưa khai môn: BE từ chối đăng ký giải (TEAM_SPORT_REQUIRED).
   bool get needsSport => sport == null && sportName.isEmpty;
 
+  /// Đội đã khai môn nhưng khác [s] (tên môn BE trả mà app không nhận ra cũng tính là khác môn).
+  bool isOtherSport(Sport s) => !needsSport && sport != s;
+
   /// Tên môn để hiển thị.
   String get sportLabel => sport?.label ?? sportName;
 

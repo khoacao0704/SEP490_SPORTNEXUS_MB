@@ -43,7 +43,18 @@ class PlayerTournamentStrings {
   static const String noDivisions = 'Giải chưa có nội dung đăng ký';
   static String prizePosition(int position) => position == 1 ? 'Vô địch' : 'Hạng $position';
   static String fee(int amount) => amount == 0 ? 'Miễn phí' : Formatters.vnd(amount);
-  static String teamSize(int min, int max) => min == max ? '$min người / đội' : '$min–$max người / đội';
+  /// Khoảng số người mỗi đội: "5", "5–7", "từ 5", "tối đa 7"; `null` khi BE không gửi số nào.
+  static String? _teamRange(int? min, int? max) {
+    if (min == null && max == null) return null;
+    if (min == null) return 'tối đa $max';
+    if (max == null) return 'từ $min';
+    return min == max ? '$min' : '$min–$max';
+  }
+
+  static String teamSize(int? min, int? max) {
+    final range = _teamRange(min, max);
+    return range == null ? 'Số người / đội theo ban tổ chức' : '$range người / đội';
+  }
   static String entries(int count, int max, DivisionType type) =>
       '$count/$max ${type.needsTeam ? 'đội' : 'người'}';
   static const String register = 'Đăng ký';
@@ -60,7 +71,10 @@ class PlayerTournamentStrings {
   static const String tierTitle = 'Cấp giải';
   static const String purposeTitle = 'Mục đích';
   static const String registrationType = 'Hình thức đăng ký';
-  static String teamRange(int min, int max) => 'đội $min–$max người';
+  static String teamRange(int? min, int? max) {
+    final range = _teamRange(min, max);
+    return range == null ? 'số người mỗi đội theo ban tổ chức' : 'đội $range người';
+  }
   static const String playersTitle = 'Số người tham gia';
   static String playersCount(int registered, int capacity) =>
       capacity > 0 ? '$registered/$capacity đã đăng ký' : '$registered đã đăng ký';
@@ -135,8 +149,12 @@ class PlayerTournamentStrings {
       'Rút trước hạn đăng ký được hoàn 100%, sau hạn không hoàn.';
   static const String randomDoublesNote = 'Bạn đăng ký cá nhân, ban tổ chức sẽ ghép đôi sau khi hết hạn đăng ký.';
   static const String chooseTeam = 'Chọn đội';
-  static String teamSizeRequired(int min, int max) =>
-      'Đội cần ${min == max ? '$min' : '$min–$max'} thành viên đã nhận lời mời.';
+  static String teamSizeRequired(int? min, int? max) {
+    final range = _teamRange(min, max);
+    return range == null
+        ? 'Ban tổ chức chưa ghi số người mỗi đội; hệ thống sẽ kiểm tra khi bạn đăng ký.'
+        : 'Đội cần $range thành viên đã nhận lời mời.';
+  }
   static const String noEligibleTeam = 'Bạn chưa có đội phù hợp.';
   static const String createTeam = 'Tạo đội mới';
   static String teamSizeInvalid(int count) => '$count thành viên (không đủ điều kiện)';

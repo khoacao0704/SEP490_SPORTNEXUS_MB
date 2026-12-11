@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/player_tournament_strings.dart';
+import '../../core/strings/team_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/app_repositories.dart';
 import '../../data/repositories/player_tournament_repository.dart';
+import '../../models/sport.dart';
 import '../../models/team.dart';
 import '../../models/tournament_listing.dart';
 import '../../theme/app_colors.dart';
@@ -32,8 +34,17 @@ class _TournamentRegisterScreenState extends State<TournamentRegisterScreen> {
 
   TournamentDivision get _division => widget.division;
 
+  /// Môn của giải; `null` khi app không nhận ra tên môn BE trả thì không lọc theo môn.
+  Sport? get _sport => widget.details.info.sport;
+
+  /// Đội khác môn của giải: ẩn hẳn khỏi danh sách.
+  bool _sameSport(Team t) => _sport == null || !t.isOtherSport(_sport!);
+
   bool _teamFits(Team t) =>
-      !t.isLocked && t.memberCount >= _division.minTeamSize && t.memberCount <= _division.maxTeamSize;
+      !t.isLocked &&
+      !t.needsSport &&
+      _sameSport(t) &&
+      _division.fitsTeamSize(t.memberCount);
 
   bool get _enoughMoney => _balance == null || _balance! >= _division.entryFee;
 
@@ -196,7 +207,7 @@ class _TournamentRegisterScreenState extends State<TournamentRegisterScreen> {
   }
 
   Widget _buildTeamPicker() {
-    final teams = _teams;
+    final teams = _teams?.where(_sameSport).toList();
     final d = _division;
     return _card(
       Column(
@@ -234,6 +245,8 @@ class _TournamentRegisterScreenState extends State<TournamentRegisterScreen> {
                       subtitle: Text(
                         _teamFits(t)
                             ? '${t.memberCount} thành viên'
+                            : t.needsSport
+                            ? TeamStrings.needsSportShort
                             : PlayerTournamentStrings.teamSizeInvalid(t.memberCount),
                       ),
                     ),
